@@ -142,9 +142,15 @@ flowchart LR
 | `jobs` | ingestion queue and trace |
 | `activity` | who changed which brain by hand |
 
-**Episode.** Deterministic id (source, document, `section_key`), content hash,
-text, heading path, `occurred_at` and `time_source`; state `active`,
-`superseded` or `removed`, plus the state of each derived index. It records the
+**Episode.** Deterministic id: a hash of the document, the parser name, its
+`section_scheme`, the `section_key` and the content hash, so a section whose
+text changes becomes a new episode, and the same text from the same parser
+always gets the same id (the parser version stays out: a patch with identical
+output reprocesses nothing). Also text, heading path, position,
+`occurred_at` and `time_source`; state `active`, `superseded` or `removed`;
+`duplicate_of`; and the state of each derived index (`chunks_status`,
+`graph_status`: `pending`, `done` or `skipped`), so a retry resumes where it
+stopped. It records the
 **parser** (`parser_name`, `parser_version`, `section_scheme`) and the
 **extraction provenance** (engine and version, model, prompt hash, pack and
 version, time). Provenance lives on the episode because every fact of an
@@ -473,14 +479,31 @@ blob, secrets) and gives each parser only what its spec `needs`. FastAPI's
 ## Ingestion
 
 One idempotent, retryable job per document: download (connector, with ACL);
-parse (`select` + `parse_with_fallback`); episodes (deterministic id, content
-hash compared with the document's active episodes: equal → nothing, changed →
-new episode and the old one superseded, gone → removed, same text active in
-another document of the brain → duplicate, not reprocessed); chunks with a
+parse (`select` + `parse_with_fallback`); episodes; chunks with a
 context sentence (cheap model, cached by hash), lexical and vector indexes;
 structural facts; graph extraction with the pack's ontology, the previous
 section as context and the synonyms of the concepts the episode names; then
 cardinality reconciliation. Never two extractions of the same brain at once.
+
+### Episodes **(built)**
+
+`company_brain.ingest.episodes`: `plan_episodes` decides, without touching the
+database, what happens to each section a parser produced, compared with the
+document's active episodes; `apply_episodes` writes the plan in the caller's
+transaction with the document's row locked.
+
+| The section | Becomes |
+|---|---|
+| same `section_key`, same text | kept (its position is refreshed if it moved) |
+| same key, different text | a new episode; the old one is `superseded` |
+| a key that is gone (a renamed heading too) | `removed` |
+| any, after a new `section_scheme` | every old episode removed, every new one created |
+| text already active in another document of the brain | created with `duplicate_of`, indexes `skipped` |
+| text that comes back after an edit is undone | the old episode, active again |
+
+Retired episodes keep their row and lose their chunks. When the original of a
+duplicate is retired, its oldest duplicate takes its place and gets indexed,
+so a text shared by two documents does not leave the brain with the first one.
 
 ## Graph and extraction
 

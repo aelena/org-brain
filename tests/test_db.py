@@ -1,9 +1,11 @@
 from __future__ import annotations
 
+import re
+
 import pytest
 from alembic.autogenerate import compare_metadata
 from alembic.migration import MigrationContext
-from sqlalchemy import insert, select, text
+from sqlalchemy import CheckConstraint, insert, select, text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
@@ -97,7 +99,7 @@ def test_database_url(monkeypatch: pytest.MonkeyPatch) -> None:
 def test_cli_db_commands(database_url_for_cli: str, capsys: pytest.CaptureFixture[str]) -> None:
     assert main(["db", "upgrade"]) == 0
     assert main(["db", "current"]) == 0
-    assert "current 0001, latest 0001" in capsys.readouterr().out
+    assert re.search(r"current (\w+), latest \1$", capsys.readouterr().out, re.M)
 
 
 def test_cli_db_without_url(monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
@@ -111,3 +113,33 @@ def test_cli_db_without_url(monkeypatch: pytest.MonkeyPatch, capsys: pytest.Capt
 def database_url_for_cli(database_url: str, monkeypatch: pytest.MonkeyPatch) -> str:
     monkeypatch.setenv("BRAIN_DATABASE_URL", database_url)
     return database_url
+
+
+async def test_check_constraints_exist_in_the_database(db: AsyncEngine) -> None:
+    """Alembic does not compare CHECK constraints, so the drift test cannot see a missing one."""
+    expected = {
+        c.name
+        for t in metadata.sorted_tables
+        for c in t.constraints
+        if isinstance(c, CheckConstraint) and isinstance(c.name, str)
+    }
+    async with db.connect() as conn:
+        found = set(
+            await conn.scalars(
+                text(
+                    "SELECT conname FROM pg_constraint"
+                    " WHERE contype = 'c' AND connamespace = 'public'::regnamespace"
+                )
+            )
+        )
+    assert expected == found
+
+
+def test_downgrade_and_upgrade_again(empty_database_url: str) -> None:
+    from alembic import command
+
+    from company_brain.db import alembic_config
+
+    config = alembic_config(empty_database_url)
+    command.downgrade(config, "base")
+    command.upgrade(config, "head")

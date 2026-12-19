@@ -66,7 +66,8 @@ means touching the core.
 | `brain` CLI; CI with lint, types, tests, pack checks and secret scanning | built |
 | Postgres schema (brains, sources, items, episodes, chunks, jobs) with Alembic migrations; `brain db upgrade` | built |
 | Brains and sources in YAML: `brain config check` and `brain config apply` (dry run by default, never deletes) | built |
-| Episode builder, chunker, upload connector, job queue | in progress (phase 1) |
+| Episode builder: keep, supersede, remove, duplicates across documents | built |
+| Chunker, upload connector, job queue | in progress (phase 1) |
 | Retrieval, agent, more connectors, temporal graph | designed |
 
 ## Concepts

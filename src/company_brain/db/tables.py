@@ -31,6 +31,7 @@ from sqlalchemy.dialects.postgresql import JSONB, TSVECTOR
 __all__ = [
     "BRAIN_STATES",
     "EPISODE_STATES",
+    "INDEX_STATUSES",
     "ITEM_STATES",
     "JOB_STATUSES",
     "SOURCE_STATES",
@@ -58,6 +59,8 @@ SOURCE_STATES = ("enabled", "disabled")
 ITEM_STATES = ("active", "removed")
 EPISODE_STATES = ("active", "superseded", "removed")
 JOB_STATUSES = ("queued", "running", "done", "error")
+INDEX_STATUSES = ("pending", "done", "skipped")
+"""State of each index derived from an episode: a retry resumes where it stopped."""
 
 
 def _in(column: str, values: tuple[str, ...]) -> str:
@@ -146,10 +149,15 @@ episodes = Table(
     Column("state", Text, nullable=False, server_default="active"),
     Column("duplicate_of", Text, ForeignKey("episodes.id")),
     Column("state_changed_at", DateTime(timezone=True), nullable=False, server_default=func.now()),
+    Column("chunks_status", Text, nullable=False, server_default="pending"),
+    Column("graph_status", Text, nullable=False, server_default="pending"),
     *_timestamps(),
     CheckConstraint(_in("state", EPISODE_STATES), name="state"),
+    CheckConstraint(_in("chunks_status", INDEX_STATUSES), name="chunks_status"),
+    CheckConstraint(_in("graph_status", INDEX_STATUSES), name="graph_status"),
     CheckConstraint("duplicate_of IS NULL OR duplicate_of <> id", name="not_self_duplicate"),
     Index("ix_episodes_item_id_state", "item_id", "state"),
+    Index("ix_episodes_duplicate_of", "duplicate_of", postgresql_where=text("duplicate_of IS NOT NULL")),
     Index(
         "ix_episodes_brain_id_content_hash_active",
         "brain_id",

@@ -28,6 +28,11 @@ under `packages/` keeps its own changelog. The format follows
   `brain config apply` (dry run by default, `--apply` writes in one
   transaction, never deletes, refuses to move a source or change its type);
   an example brain `br_sales_demo`.
+- Episode builder (`company_brain.ingest.episodes`): deterministic ids, keep,
+  supersede, remove, full replacement on a new section scheme, duplicates
+  across documents (skipped, and promoted when their original is retired),
+  undoing an edit reuses the old episode. Migration 0002 adds the state of
+  each derived index to episodes.
 - `brain-parser-docling` 1.0.0 in the allowlist; the `core` pack (1.1.0)
   accepts `docling >=1.0,<2`.
 - CI job for PDFs with Docling's layout model (the `pdf` extra).
