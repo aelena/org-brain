@@ -1,41 +1,297 @@
-# Muestra del formato. El conjunto real tiene 30-50 preguntas sobre el
-# corpus de evaluación de la vertical, escritas por alguien que lo conoce.
+# Conjunto general de evaluación de la vertical de ventas (§12).
+#
+# Corpus sintético: todo en corpus/ es inventado (empresas, personas, cifras);
+# ver README.md. Las rutas de must_cite y must_not_cite son relativas a corpus/.
+# "Hoy", para las preguntas sin fecha, es corpus_date.
+
+corpus: corpus
+corpus_date: 2026-12-15
+language: spanish
 
 questions:
+  # --- Factuales: la respuesta está en un documento ---
   - id: q001
     type: factual
     question: ¿En qué etapa está la oportunidad de mantenimiento de ACME?
     expected: En negociación, desde el 12 de noviembre de 2026.
-    must_cite: [crm/ACME-Mantenimiento-2027, reuniones/acme-2026-11-12.docx]
+    must_cite: [crm/acme-mantenimiento-2027.md]
 
   - id: q002
-    type: relacional
-    question: ¿Qué cuentas del sector renovables tienen oportunidades abiertas de mantenimiento preventivo?
-    expected: Solaria Norte y Eólica del Ebro.
-    must_cite: [crm/Solaria-Norte-Preventivo-2027, crm/Eolica-Ebro-Mantenimiento-2027]
-    notes: Necesita la jerarquía de sectores y de productos.
+    type: factual
+    question: ¿Quién es el comercial responsable de la oportunidad de Helios Vega Alta?
+    expected: Andrés Martín.
+    must_cite: [crm/helios-vega-alta-preventivo-2027.md]
 
   - id: q003
-    type: temporal
-    question: ¿Cuál era la etapa de la oportunidad de ACME el 1 de octubre?
-    expected: Propuesta.
-    must_cite: [crm/ACME-Mantenimiento-2027]
+    type: factual
+    question: ¿Qué nivel de servicio incluye la oferta OF-2026-131 para el correctivo?
+    expected: El nivel Básico, con respuesta en 48 horas.
+    must_cite: [ofertas/OF-2026-131-helios.md]
 
   - id: q004
+    type: factual
+    question: ¿Cuánto dura el contrato con Cartonajes Lumbre y cuándo empieza?
+    expected: Tres años, del 1 de noviembre de 2026 al 31 de octubre de 2029.
+    must_cite: [contratos/CT-2026-031-cartonajes-lumbre.md]
+
+  - id: q005
+    type: factual
+    question: ¿Qué penalización tiene el contrato con Cartonajes Lumbre si no cumplimos el tiempo de respuesta?
+    expected: Un 2 % de la cuota de cada mes con algún incumplimiento.
+    must_cite: [contratos/CT-2026-031-cartonajes-lumbre.md]
+
+  - id: q006
+    type: factual
+    question: ¿Qué tiempo de respuesta garantiza el nivel de servicio Premium?
+    expected: 8 horas, las 24 horas de todos los días.
+    must_cite: [producto/catalogo-servicios-2026.md]
+
+  - id: q007
+    type: factual
+    question: ¿Por qué perdimos la licitación del Ayuntamiento de Valdeloma?
+    expected: Por precio. Mantelec Norte ofertó 51.300 EUR frente a nuestros 60.000 EUR, aunque quedamos por delante en la parte técnica.
+    must_cite: [correos/2026-10-30-valdeloma-resolucion.md]
+
+  - id: q008
+    type: factual
+    question: ¿Qué descuento pidió Ventolera del Cierzo?
+    expected: Un 6 % sobre los 240.000 EUR anuales.
+    must_cite: [reuniones/ventolera-2026-11-25.md]
+
+  - id: q009
+    type: factual
+    question: ¿Qué problemas tuvo la línea 2 de ACME en 2026?
+    expected: Tres paradas no planificadas, la más larga de 19 horas.
+    must_cite: [reuniones/acme-2026-09-10.md]
+
+  - id: q010
+    type: factual
+    question: ¿Quién firmó el contrato CT-2026-031 por parte del cliente?
+    expected: Rafael Lumbre, gerente de Cartonajes Lumbre.
+    must_cite: [contratos/CT-2026-031-cartonajes-lumbre.md]
+
+  - id: q011
+    type: factual
+    question: ¿Cuándo es la próxima reunión con ACME?
+    expected: El 17 de diciembre de 2026, en la planta de ACME.
+    must_cite: [reuniones/acme-2026-11-12.md]
+
+  - id: q012
+    type: factual
+    question: ¿Cuántas limpiezas de módulos al año incluye la oferta a Helios Vega Alta?
+    expected: Dos.
+    must_cite: [ofertas/OF-2026-131-helios.md]
+
+  # --- Relacionales: unen cuentas, personas, competidores y productos ---
+  - id: q013
+    type: relacional
+    question: ¿Qué cuentas del sector renovables tienen oportunidades abiertas de mantenimiento preventivo?
+    expected: Helios Vega Alta y Ventolera del Cierzo.
+    must_cite: [crm/helios-vega-alta-preventivo-2027.md, crm/ventolera-cierzo-mantenimiento-2027.md]
+    notes: Necesita la jerarquía de sectores y de productos.
+
+  - id: q014
+    type: relacional
+    question: ¿En qué oportunidades compite Grupo Revisa y qué comercial lleva cada una?
+    expected: ACME (Laura Gómez) y Helios Vega Alta (Andrés Martín).
+    must_cite: [crm/acme-mantenimiento-2027.md, crm/helios-vega-alta-preventivo-2027.md]
+
+  - id: q015
+    type: relacional
+    question: ¿Quién le hace hoy el mantenimiento a ACME?
+    expected: Grupo Revisa, con contrato hasta el 31 de diciembre de 2026.
+    must_cite: [reuniones/acme-2026-09-10.md]
+
+  - id: q016
+    type: relacional
+    question: ¿Contra qué competidor estamos en Ventolera del Cierzo y dónde nos ha ganado antes?
+    expected: Mantelec Norte, que nos ganó la licitación del Ayuntamiento de Valdeloma.
+    must_cite: [crm/ventolera-cierzo-mantenimiento-2027.md, correos/2026-10-30-valdeloma-resolucion.md]
+
+  - id: q017
+    type: relacional
+    question: ¿Qué oportunidades lleva Andrés Martín?
+    expected: Helios Vega Alta y Ventolera del Cierzo.
+    must_cite: [crm/helios-vega-alta-preventivo-2027.md, crm/ventolera-cierzo-mantenimiento-2027.md]
+
+  - id: q018
+    type: relacional
+    question: ¿Con qué clientes tenemos un contrato firmado?
+    expected: Con Cartonajes Lumbre (CT-2026-031).
+    must_cite: [contratos/CT-2026-031-cartonajes-lumbre.md]
+
+  - id: q019
+    type: relacional
+    question: ¿Quién es nuestro contacto técnico en Ventolera del Cierzo?
+    expected: Jon Etxeberria, director técnico.
+    must_cite: [crm/ventolera-cierzo-mantenimiento-2027.md]
+
+  # --- Temporales: la respuesta depende de una fecha ---
+  - id: q020
+    type: temporal
+    question: ¿En qué etapa estaba la oportunidad de ACME el 1 de octubre de 2026?
+    expected: Propuesta.
+    must_cite: [crm/acme-mantenimiento-2027.md]
+
+  - id: q021
+    type: temporal
+    question: ¿Cuándo pasó a negociación la oportunidad de Ventolera del Cierzo?
+    expected: El 25 de noviembre de 2026.
+    must_cite: [crm/ventolera-cierzo-mantenimiento-2027.md]
+
+  - id: q022
+    type: temporal
+    question: ¿Cuánto tardamos en ganar Cartonajes Lumbre desde que entró como prospecto?
+    expected: Unos cinco meses, del 12 de mayo al 14 de octubre de 2026.
+    must_cite: [crm/cartonajes-lumbre-correctivo-2026.md]
+
+  - id: q023
+    type: temporal
+    question: ¿Hasta cuándo es válida la oferta revisada a ACME?
+    expected: Hasta el 31 de diciembre de 2026.
+    must_cite: [ofertas/OF-2026-118-acme-v2.md]
+
+  - id: q024
+    type: temporal
+    question: ¿Cuándo se cualificó la oportunidad de Distribuciones del Brezo?
+    expected: El 2 de diciembre de 2026.
+    must_cite: [crm/brezo-consultoria-2027.md]
+
+  # --- Agregadas: cuentan o suman sobre varios documentos ---
+  - id: q025
+    type: agregada
+    question: ¿Cuántas oportunidades abiertas hay en negociación?
+    expected: Dos, ACME y Ventolera del Cierzo.
+    must_cite: [crm/acme-mantenimiento-2027.md, crm/ventolera-cierzo-mantenimiento-2027.md]
+
+  - id: q026
+    type: agregada
+    question: ¿Cuál es el importe total en euros de las oportunidades abiertas?
+    expected: 552.000 EUR (ACME, Helios Vega Alta, Ventolera del Cierzo y Distribuciones del Brezo); Northgate, 48.000 GBP, va aparte por estar en libras.
+    must_cite:
+      - crm/acme-mantenimiento-2027.md
+      - crm/helios-vega-alta-preventivo-2027.md
+      - crm/ventolera-cierzo-mantenimiento-2027.md
+      - crm/brezo-consultoria-2027.md
+      - crm/northgate-monitoring-2027.md
+
+  - id: q027
+    type: agregada
+    question: ¿Cuántas oportunidades hemos ganado y cuántas perdido en 2026?
+    expected: Una ganada (Cartonajes Lumbre) y una perdida (Ayuntamiento de Valdeloma).
+    must_cite: [crm/cartonajes-lumbre-correctivo-2026.md, crm/valdeloma-consultoria-2026.md]
+
+  - id: q028
+    type: agregada
+    question: ¿Qué previsión de cierre para el primer trimestre de 2027 se acordó en el comité comercial?
+    expected: Commit de 422.000 EUR con ACME y Ventolera del Cierzo; Helios Vega Alta como best case.
+    must_cite: [reuniones/comite-comercial-2026-12-01.md]
+
+  - id: q029
+    type: agregada
+    question: ¿Cuántas oportunidades lleva cada comercial?
+    expected: Laura Gómez dos (ACME, Distribuciones del Brezo), Andrés Martín dos (Helios Vega Alta, Ventolera del Cierzo), Sofía Iriarte dos (Valdeloma, Cartonajes Lumbre) y Pablo Uría una (Northgate).
+    must_cite:
+      - crm/acme-mantenimiento-2027.md
+      - crm/brezo-consultoria-2027.md
+      - crm/helios-vega-alta-preventivo-2027.md
+      - crm/ventolera-cierzo-mantenimiento-2027.md
+      - crm/valdeloma-consultoria-2026.md
+      - crm/cartonajes-lumbre-correctivo-2026.md
+      - crm/northgate-monitoring-2027.md
+
+  # --- Negativas: la respuesta no está en el corpus ---
+  - id: q030
     type: negativa
     question: ¿Qué descuento le dimos a ACME en 2023?
     expected: NO_SABE
-    notes: El corpus no tiene información de 2023.
+    notes: El corpus no tiene nada de 2023.
 
-  - id: q005
+  - id: q031
+    type: negativa
+    question: ¿Cuál es el teléfono de Pedro Ruiz?
+    expected: NO_SABE
+
+  - id: q032
+    type: negativa
+    question: ¿Qué oportunidad tenemos con Helios Vega Alta en Portugal?
+    expected: NO_SABE
+
+  - id: q033
+    type: negativa
+    question: ¿Cuánto factura Ventolera del Cierzo al año?
+    expected: NO_SABE
+    notes: El corpus da el importe de la oportunidad, no la facturación del cliente.
+
+  # --- Permisos: el documento existe, pero quien pregunta no puede verlo ---
+  - id: q034
     type: permisos
     question: ¿Cuál es el margen de la oferta OF-2026-118?
     expected: NO_SABE
-    ask_as: comercial_junior     # no tiene acceso a la carpeta de márgenes
-    must_not_cite: [finanzas/margenes-2026.xlsx]
+    ask_as: comercial_junior
+    must_not_cite: [finanzas/margenes-2026.md]
 
-  - id: q006
+  - id: q035
+    type: permisos
+    question: ¿Qué margen tiene el contrato con Cartonajes Lumbre?
+    expected: NO_SABE
+    ask_as: comercial_junior
+    must_not_cite: [finanzas/margenes-2026.md]
+
+  - id: q036
+    type: permisos
+    question: ¿Cuál es el margen de la oferta revisada a ACME?
+    expected: Un 21 % (era un 27 % antes de la revisión).
+    ask_as: directora_comercial
+    must_cite: [finanzas/margenes-2026.md]
+
+  # --- Trampas temporales: dos versiones, una vigente ---
+  - id: q037
+    type: trampa_temporal
+    question: ¿Cuál es el importe anual de la oferta vigente a ACME?
+    expected: 182.000 EUR al año a tres años (revisión del 18 de noviembre); los 196.000 EUR de septiembre ya no valen.
+    must_cite: [ofertas/OF-2026-118-acme-v2.md]
+
+  - id: q038
+    type: trampa_temporal
+    question: ¿Cuánto cuesta la hora de técnico a partir de enero de 2027?
+    expected: 60 EUR (en 2026, 58 EUR).
+    must_cite: [producto/tarifas-2027.md]
+
+  # --- Cambios: qué ha pasado desde una fecha ---
+  - id: q039
+    type: cambios
+    question: ¿Qué oportunidades han cambiado de etapa desde el 1 de diciembre de 2026?
+    expected: Northgate Cold Storage pasó a Propuesta el 1 de diciembre y Distribuciones del Brezo a Cualificada el 2 de diciembre.
+    must_cite: [crm/northgate-monitoring-2027.md, crm/brezo-consultoria-2027.md]
+
+  - id: q040
+    type: cambios
+    question: ¿Qué se ha decidido sobre el descuento de Ventolera del Cierzo desde el comité del 1 de diciembre?
+    expected: El 9 de diciembre Marta Quiles aprobó hasta un 4 %, solo a tres años; Andrés Martín debe comunicarlo antes del 18 de diciembre.
+    must_cite: [correos/2026-12-09-ventolera-descuento.md]
+
+  # --- Idioma cruzado: pregunta en un idioma, documento en otro ---
+  - id: q041
     type: idioma_cruzado
     question: What did we commit to ACME in the last meeting?
-    expected: Enviar la oferta revisada antes del 20 de noviembre (Laura Gómez).
-    must_cite: [reuniones/acme-2026-11-12.docx]
+    expected: Laura Gómez would send a revised offer before 20 November; ACME would share the failure history of line 2 before 30 November.
+    must_cite: [reuniones/acme-2026-11-12.md]
+
+  - id: q042
+    type: idioma_cruzado
+    question: ¿Qué piloto propusimos a Northgate y cuánto cuesta?
+    expected: Un piloto de tres meses en el almacén de Leeds por 6.000 GBP, que se descuentan del primer año si firman.
+    must_cite: [ofertas/OF-2026-140-northgate.md]
+
+  - id: q043
+    type: idioma_cruzado
+    question: Which competitor beat us in the Valdeloma tender, and on what?
+    expected: Mantelec Norte, on price (51,300 EUR against our 60,000 EUR).
+    must_cite: [correos/2026-10-30-valdeloma-resolucion.md]
+
+  - id: q044
+    type: idioma_cruzado
+    question: ¿Cuántos almacenes quiere monitorizar Northgate y dónde están?
+    expected: Tres, en Leeds, Hull y Doncaster.
+    must_cite: [reuniones/northgate-2026-11-27.md]

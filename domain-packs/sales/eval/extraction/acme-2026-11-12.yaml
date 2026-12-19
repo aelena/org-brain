@@ -4,7 +4,7 @@ text: |
   Reunión con ACME, 12/11/2026. Asisten Laura Gómez (nuestra) y Pedro Ruiz,
   jefe de compras de ACME. ACME ha recibido la oferta OF-2026-118 de
   mantenimiento preventivo y quiere negociar el precio; también están
-  valorando la propuesta de Servitec. Laura se compromete a enviar una oferta
+  valorando la propuesta de Grupo Revisa. Laura se compromete a enviar una oferta
   revisada antes del 20 de noviembre.
 document_date: 2026-11-12
 
@@ -16,7 +16,7 @@ expected_entities:
   - {type: Oportunidad, name: ACME - Mantenimiento 2027}
   - {type: Oferta, name: Oferta OF-2026-118}
   - {type: Producto, name: Mantenimiento preventivo}
-  - {type: Competidor, name: Servitec}
+  - {type: Competidor, name: Grupo Revisa}
   - {type: Etapa, name: Negociación}
 
 expected_facts:
@@ -25,7 +25,7 @@ expected_facts:
   - {subject: Pedro Ruiz, relation: pertenece_a, object: ACME}
   - {subject: Reunión ACME 2026-11-12, relation: trata_sobre, object: ACME - Mantenimiento 2027}
   - {subject: ACME - Mantenimiento 2027, relation: en_etapa, object: Negociación, valid_from: 2026-11-12}
-  - {subject: ACME - Mantenimiento 2027, relation: compite_con, object: Servitec}
+  - {subject: ACME - Mantenimiento 2027, relation: compite_con, object: Grupo Revisa}
   - {subject: ACME - Mantenimiento 2027, relation: interesada_en, object: Mantenimiento preventivo}
   - {subject: ACME - Mantenimiento 2027, relation: compromiso, object: Laura Gómez}
   - {subject: Oferta OF-2026-118, relation: para_oportunidad, object: ACME - Mantenimiento 2027}
@@ -33,7 +33,7 @@ expected_facts:
 # Lo que NO debe salir (errores típicos).
 forbidden_facts:
   - {subject: ACME - Mantenimiento 2027, relation: en_etapa, object: Ganada}
-  - {subject: Pedro Ruiz, relation: pertenece_a, object: Servitec}
+  - {subject: Pedro Ruiz, relation: pertenece_a, object: Grupo Revisa}
 
 # Cierres esperados si antes había un hecho en_etapa = Propuesta.
 expected_closures:

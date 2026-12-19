@@ -69,7 +69,8 @@ means touching the core.
 | Episode builder: keep, supersede, remove, duplicates across documents | built |
 | Chunker with full-text index in the brain's language | built |
 | Upload connector, local blob store, job queue in Postgres, worker: `brain upload`, `brain worker` | built |
-| SharePoint connector, phase 1 evaluation set | next |
+| Sales evaluation set (44 questions, synthetic corpus) and `brain eval check` / `brain eval run` with a lexical baseline | built |
+| SharePoint connector | next |
 | Retrieval, agent, more connectors, temporal graph | designed |
 
 ## Concepts
@@ -191,6 +192,24 @@ Uploading identical bytes again says `unchanged` and queues nothing;
 `brain upload remove br_notes_demo src_notes_demo_upload proposal.md` takes the
 document out. The `sales` brain cannot ingest yet: its pack needs parsers that
 are not written.
+
+Measure retrieval on the evaluation set of the sales vertical: 44 questions
+over a synthetic corpus of 26 documents. Its corpus goes into a brain of its
+own; until the parsers of the `sales` pack exist, the `notes` pack ingests it:
+
+```console
+$ uv run brain eval check
+ok   sales: 44 questions (factual 12, relacional 7, temporal 5, agregada 5, negativa 4, permisos 3, trampa_temporal 2, cambios 2, idioma_cruzado 4), 26 documents
+1 of 1 evaluation sets pass
+$ uv run brain eval run sales --ingest-with notes
+corpus: 26 queued, 0 unchanged, 0 removed; 26 jobs: chunked 80, created 80
+
+lexical baseline of sales (corpus ingested with notes@0.1.0), first 5 documents
+
+type             questions  scored  recall@5  found all    MRR
+...
+all                     44      37      0.94       0.89   0.79
+```
 
 Print the parser contract as JSON Schema, for a parser written in another
 language or run out of process:

@@ -4,7 +4,7 @@
 questions:
   - id: p001
     type: relacional
-    question: ¿Qué comerciales tienen oportunidades en las que compite Servitec?
+    question: ¿Qué comerciales tienen oportunidades en las que compite Grupo Revisa?
     expected: Laura Gómez y Andrés Martín.
     hops: 2                      # Persona <- propiedad_de - Oportunidad - compite_con -> Competidor
 

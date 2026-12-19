@@ -226,7 +226,7 @@ async def _elsewhere(conn: AsyncConnection, brain_id: str, item_id: str, hashes:
         )
         .group_by(episodes.c.content_hash)
     )
-    return {h: i for h, i in rows.tuples()}
+    return {h: i for h, i in rows}
 
 
 async def _promote_duplicates(conn: AsyncConnection, retired: Sequence[str]) -> list[str]:

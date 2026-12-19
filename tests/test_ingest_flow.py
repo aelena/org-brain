@@ -30,31 +30,6 @@ DOC_V2 = DOC_V1.replace("Cuarenta mil", "Treinta y ocho mil")
 DOC_V3 = "# Propuesta\n\n## Alcance\n\nInstalación en tres sedes.\n"
 
 
-@pytest.fixture
-def packs_root(tmp_path: Path) -> Path:
-    """A pack with no imports that compiles with the markdown parser alone."""
-    pack = tmp_path / "packs" / "notes"
-    pack.mkdir(parents=True)
-    (pack / "ontology.yaml").write_text(
-        (ROOT / "domain-packs" / "core" / "ontology.yaml").read_text(encoding="utf-8"), encoding="utf-8"
-    )
-    (pack / "extraction.md").write_text("Notas.\n", encoding="utf-8")
-    (pack / "pack.yaml").write_text(
-        yaml.safe_dump(
-            {
-                "name": "notes",
-                "version": "0.1.0",
-                "requires_parsers": {"markdown": ">=1,<2"},
-                "ontology": "ontology.yaml",
-                "extraction_prompt": "extraction.md",
-                "parsers": [{"match": {"mime_type": "text/markdown"}, "use": "markdown"}],
-            }
-        ),
-        encoding="utf-8",
-    )
-    return tmp_path / "packs"
-
-
 BRAIN = BrainConfig.model_validate(
     {
         "id": "br_notes",

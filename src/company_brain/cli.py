@@ -11,6 +11,9 @@ brain config apply [ROOT] [--packs DIR] [--apply]
 brain upload add BRAIN SOURCE FILE...      store files and queue their ingestion
 brain upload remove BRAIN SOURCE NAME...   take documents out of a brain
 brain worker [--max-jobs N] [--forever]    run queued jobs (stops when the queue is empty)
+brain eval check [PACK...]                 evaluation sets agree with their corpus
+brain eval run PACK [--ingest-with PACK] [-k N] [--json FILE]
+                                           ingest the corpus and measure retrieval
 brain db upgrade [--revision REV]          apply migrations (BRAIN_DATABASE_URL)
 brain db current                           the database's revision and the latest one
 """
@@ -25,17 +28,21 @@ import sys
 from collections.abc import Sequence
 from importlib.metadata import entry_points
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 from brain_parser_sdk import ENTRY_POINT_GROUP, contract_schemas
 from packaging.utils import canonicalize_name
 
 from company_brain.blobs import BLOB_DIR_ENV, LocalBlobStore
 from company_brain.deps import Deps
-from company_brain.errors import ConfigError, RejectedError
+from company_brain.errors import BrainError, ConfigError, RejectedError
 from company_brain.packs.check import check_pack
 from company_brain.packs.compile import compile_pack
 from company_brain.packs.loader import PackRepository
 from company_brain.parsers.registry import discover_parsers, load_allowed
+
+if TYPE_CHECKING:
+    from company_brain.evals.run import EvalReport
 
 DEFAULT_ROOT = Path("domain-packs")
 DEFAULT_ALLOWED = Path("config/parsers/allowed.yaml")
@@ -235,6 +242,137 @@ def _worker(args: argparse.Namespace) -> int:
     return asyncio.run(run(), loop_factory=loop_factory())
 
 
+def _eval_check(args: argparse.Namespace) -> int:
+    from company_brain.evals import check_eval_set, load_eval_set
+
+    repo = PackRepository(args.packs)
+    names = args.pack or repo.names()
+    checked = failed = 0
+    for name in names:
+        try:
+            pack = repo.resolve(name)
+        except ConfigError as exc:
+            print(f"FAIL {name}\n{exc}")
+            checked, failed = checked + 1, failed + 1
+            continue
+        path = pack.directory / pack.eval.questions
+        if not path.is_file():
+            if args.pack:
+                print(f"FAIL {name}: no evaluation set at {path}")
+                checked, failed = checked + 1, failed + 1
+            continue
+        checked += 1
+        try:
+            eval_set = load_eval_set(path)
+        except ConfigError as exc:
+            print(f"FAIL {name}\n{exc}")
+            failed += 1
+            continue
+        corpus = path.parent / eval_set.corpus
+        problems = check_eval_set(eval_set, corpus)
+        if problems:
+            print(f"FAIL {name}")
+            for problem in problems:
+                print(f"     - {problem}")
+            failed += 1
+            continue
+        types = ", ".join(f"{t} {n}" for t, n in eval_set.counts().items())
+        documents = sum(1 for p in corpus.rglob("*") if p.is_file())
+        print(f"ok   {name}: {len(eval_set.questions)} questions ({types}), {documents} documents")
+    print(f"{checked - failed} of {checked} evaluation sets pass")
+    return 1 if failed or not checked else 0
+
+
+def _eval_run(args: argparse.Namespace) -> int:
+    from company_brain.db import create_engine, loop_factory
+    from company_brain.evals import check_eval_set, corpus_files, load_eval_set
+    from company_brain.evals.run import run_eval
+    from company_brain.ingest.worker import Worker
+    from company_brain.packs.cache import PackCache
+
+    repo = PackRepository(args.packs)
+    try:
+        pack = repo.resolve(args.pack)
+        path = pack.directory / pack.eval.questions
+        eval_set = load_eval_set(path)
+        corpus_dir = path.parent / eval_set.corpus
+        problems = check_eval_set(eval_set, corpus_dir)
+        if problems:
+            raise ConfigError(f"the evaluation set of {args.pack} does not agree with its corpus", problems)
+        ingest_name = args.ingest_with or pack.pack.name
+        ingest_ref = f"{ingest_name}@{repo.read(ingest_name).version}"
+        installed = discover_parsers(load_allowed(args.allowed))
+        engine = create_engine()
+    except ConfigError as exc:
+        print(f"FAIL {exc}", file=sys.stderr)
+        return 1
+    packs = PackCache(repo.resolve, installed, Deps())
+    worker = Worker(engine, _blobs(), packs, worker_id="brain-eval")
+
+    async def run() -> int:
+        try:
+            try:
+                await packs.get(ingest_ref)
+            except ConfigError as exc:
+                hint = "" if args.ingest_with else "; --ingest-with names a pack that does"
+                print(
+                    f"FAIL {ingest_ref} cannot ingest with the installed parsers{hint}\n{exc}",
+                    file=sys.stderr,
+                )
+                return 1
+            try:
+                summary, report = await run_eval(
+                    engine,
+                    worker.blobs,
+                    worker,
+                    eval_set,
+                    corpus_files(corpus_dir),
+                    pack=pack.pack.name,
+                    ingest_pack_ref=ingest_ref,
+                    k=args.k,
+                )
+            except BrainError as exc:
+                print(f"FAIL {exc}", file=sys.stderr)
+                return 1
+        finally:
+            await engine.dispose()
+        print(summary)
+        _print_report(report)
+        if args.json:
+            args.json.write_text(json.dumps(report.as_dict(), indent=2, ensure_ascii=False), encoding="utf-8")
+            print(f"wrote {args.json}")
+        return 0
+
+    return asyncio.run(run(), loop_factory=loop_factory())
+
+
+def _print_report(report: EvalReport) -> None:
+    def num(value: float | None) -> str:
+        return "-" if value is None else f"{value:.2f}"
+
+    print(
+        f"\nlexical baseline of {report.pack} (corpus ingested with {report.ingest_pack}),"
+        f" first {report.k} documents\n"
+    )
+    print(f"{'type':<16}{'questions':>10}{'scored':>8}{f'recall@{report.k}':>10}{'found all':>11}{'MRR':>7}")
+    for name, s in report.by_type().items():
+        print(
+            f"{name:<16}{s.questions:>10}{s.scored:>8}{num(s.recall):>10}{num(s.found_all):>11}{num(s.mrr):>7}"
+        )
+    missed = [r for r in report.results if r.scored and r.recall != 1.0]
+    if missed:
+        print(f"\nmissed (recall@{report.k} below 1):")
+        for r in missed:
+            lost = ", ".join(c for c in r.cited if c not in r.found)
+            print(f"  {r.id} {r.type:<16}{num(r.recall)}  not found: {lost}")
+    skipped: dict[str, list[str]] = {}
+    for r in report.results:
+        if r.skipped_because:
+            skipped.setdefault(r.skipped_because, []).append(r.id)
+    for reason, ids in skipped.items():
+        print(f"not scored, {reason}: {' '.join(ids)}")
+
+
 def _db_upgrade(args: argparse.Namespace) -> int:
     from company_brain.db import upgrade
 
@@ -326,6 +464,22 @@ def build_parser() -> argparse.ArgumentParser:
     wk.add_argument("--packs", type=Path, default=DEFAULT_ROOT, help="domain packs directory")
     wk.add_argument("--allowed", type=Path, default=DEFAULT_ALLOWED)
     wk.set_defaults(func=_worker)
+
+    ev = groups.add_parser("eval", help="evaluation sets of the domain packs").add_subparsers(
+        dest="command", required=True
+    )
+    evc = ev.add_parser("check", help="check that each evaluation set agrees with its corpus")
+    evc.add_argument("pack", nargs="*", help="packs to check (default: every pack with a set)")
+    evc.add_argument("--packs", type=Path, default=DEFAULT_ROOT, help="domain packs directory")
+    evc.set_defaults(func=_eval_check)
+    evr = ev.add_parser("run", help="ingest a pack's corpus and measure retrieval (BRAIN_DATABASE_URL)")
+    evr.add_argument("pack")
+    evr.add_argument("--ingest-with", metavar="PACK", help="pack whose parser rules ingest the corpus")
+    evr.add_argument("-k", type=int, default=5, help="documents that count as found (default 5)")
+    evr.add_argument("--json", type=Path, metavar="FILE", help="also write the results as JSON")
+    evr.add_argument("--packs", type=Path, default=DEFAULT_ROOT, help="domain packs directory")
+    evr.add_argument("--allowed", type=Path, default=DEFAULT_ALLOWED)
+    evr.set_defaults(func=_eval_run)
 
     db = groups.add_parser("db", help="database migrations").add_subparsers(dest="command", required=True)
     up = db.add_parser("upgrade", help="apply migrations to BRAIN_DATABASE_URL")

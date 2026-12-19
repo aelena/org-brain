@@ -50,6 +50,16 @@ jobs:
         run: |
           uv run brain db upgrade
           uv run brain db current
+      - name: Sales evaluation, lexical baseline
+        # Reported, not gated: there is no active version to compare with yet.
+        if: matrix.python == '3.13'
+        env:
+          BRAIN_DATABASE_URL: postgresql://brain:brain-ci-only@localhost:5432/brain
+          BRAIN_BLOB_DIR: ${{ runner.temp }}/blobs
+        run: |
+          set -o pipefail
+          uv run brain eval run sales --ingest-with notes | tee eval-sales.txt
+          { echo '### Sales evaluation, lexical baseline'; echo '```'; cat eval-sales.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
       - uses: codecov/codecov-action@v7
         if: matrix.python == '3.13'
         with:
@@ -89,6 +99,8 @@ jobs:
         run: uv run brain packs check domain-packs
       - name: Brains and sources configuration
         run: uv run brain config check
+      - name: Evaluation sets agree with their corpus
+        run: uv run brain eval check
       - name: LinkML lint
         run: |
           for f in domain-packs/*/ontology.yaml; do

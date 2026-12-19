@@ -45,6 +45,16 @@ under `packages/` keeps its own changelog. The format follows
   same document.
 - `notes` example pack (Markdown and office documents with the parsers that
   exist) and example brain `br_notes_demo`, used by the quick start.
+- Evaluation set of the sales vertical: 44 questions over a synthetic corpus of
+  26 documents (`domain-packs/sales/eval/`), replacing the format sample.
+  `company_brain.evals` (model, checks against the corpus, runner),
+  `company_brain.retrieval.lexical` (full-text search, any word of the query)
+  and `brain eval check` / `brain eval run`. CI checks the sets and prints the
+  lexical baseline of the sales set.
+
+### Changed
+
+- The competitor of the sales samples is now the invented Grupo Revisa.
 - `brain-parser-docling` 1.0.0 in the allowlist; the `core` pack (1.1.0)
   accepts `docling >=1.0,<2`.
 - CI job for PDFs with Docling's layout model (the `pdf` extra).
