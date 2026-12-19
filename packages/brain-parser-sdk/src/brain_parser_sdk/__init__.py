@@ -1,4 +1,4 @@
-"""Contract between the Company Brain core and its parsers (spec §6.2).
+"""Contract between the Company Brain core and its parsers.
 
 The major version of this distribution is the contract version: a parser built
 against ``brain-parser-sdk 1.x`` works with any core that speaks contract 1.
@@ -107,7 +107,7 @@ class ParserSpec(BaseModel):
 
 
 def contract_schemas() -> dict[str, Any]:
-    """JSON Schema of the contract's input and output, for out-of-process parsers (spec §6.6)."""
+    """JSON Schema of the contract's input and output, for out-of-process parsers."""
     return {
         "contract": CONTRACT,
         "RawItem": RawItem.model_json_schema(),

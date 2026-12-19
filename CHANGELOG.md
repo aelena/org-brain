@@ -9,4 +9,12 @@ under `packages/` keeps its own changelog. The format follows
 
 ### Added
 
-- Specification v0.3 (`docs/specs.md`) and the `core` and `sales` example domain packs.
+- `core` and `sales` example domain packs (LinkML ontologies, SKOS taxonomies,
+  structural rules, evaluation samples).
+- Domain pack model, loading with `imports`, static checks and compilation
+  against installed parsers (`company_brain.packs`).
+- Parser registry with an allowlist checked before loading
+  (`company_brain.parsers`), `ParserSelector` and fallback by error, emptiness
+  or thin output.
+- `brain` CLI: `packs check`, `packs compile`, `parsers list`, `parsers schema`.
+- Architecture document (`docs/architecture.md`).

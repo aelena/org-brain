@@ -11,5 +11,5 @@ contract 1.
 - Contract 1: `RawItem`, `ParsedSection`, `ParseStats`, `ParsedDocument`,
   the `Parser` protocol and `ParserSpec`.
 - `brain_parser_sdk.testing`: contract checks, golden files and the
-  version-bump rule of spec §6.4.
+  version-bump rule (a changed section key needs a major and a new scheme).
 - `contract_schemas()`: JSON Schema of the contract for out-of-process parsers.

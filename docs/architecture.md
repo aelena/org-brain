@@ -1,0 +1,527 @@
+# Architecture
+
+This is the public design of Company Brain. Sections marked **(built)** have
+code in this repository; the rest is the plan the code follows, phase by phase
+(see [Roadmap](#roadmap)). Decisions and their reasons are in
+[Decisions](#decisions).
+
+## Goal
+
+Connect an organisation's sources (documents, mail, chats, repositories,
+tickets, CRM), turn them into knowledge that can be queried with citations and
+with temporal history, and answer questions through an agent.
+
+Changing **vertical** (sales, insurance, technology, operations) means changing
+a **domain pack**: ontology, taxonomies, extraction instructions, parser
+selection and options, retrieval profile and evaluation. It never means
+touching the core. If a new kind of source needs a parser, a parser package is
+published (see [Parsers](#parsers)) and the domain pack references it by name
+and version range.
+
+Out of scope for v1: images inside documents, writing back to sources, formal
+OWL reasoning, code inside domain packs, out-of-process parsers.
+
+## Principles
+
+1. **Configuration is code.** Ontologies, taxonomies, agents, prompts,
+   admin-declared sources, parser selection and limits live in versioned files,
+   are validated in CI and applied on deploy. The database holds data, never
+   the definition of the system.
+2. **Schemas change through migrations**, ordered and reviewable.
+3. **Episodes are the truth; everything else is derived.** The sectioned text
+   of each source is the primary record. Chunks, the lexical index and the
+   graph are derived indexes that can be rebuilt from the episodes. A graph
+   fact never outlives the text it came from.
+4. **What a source knows for certain is written by code**, not by a model
+   (author, date, sender, repository, folder).
+5. **Nothing is merged or deleted from knowledge without a trace**; entity
+   merges are confirmed by a person and can be undone.
+6. **No evaluation, no change.** A new ontology, model, parser or retrieval
+   setting is activated only if the evaluation does not get worse.
+7. **Few pieces of infrastructure.** Each added system must justify what it
+   brings against what it costs to run.
+8. **Every external provider sits behind an interface of our own** (models,
+   graph, rerank, parsers).
+9. **One place where things are wired.** Dependencies are passed through
+   constructors; only the composition root knows concrete implementations.
+10. **Domain packs are data, not code.** They choose and configure pieces by
+    name; they do not implement them.
+11. **Parsers are software with their own lifecycle**: versioned, tested,
+    published and retired independently of the core, against a stable contract.
+
+## Overview
+
+```mermaid
+flowchart LR
+  subgraph Sources
+    SP[SharePoint / OneDrive]
+    OL[Outlook]
+    TM[Teams]
+    GH[GitHub / Azure DevOps]
+    CRM[CRM]
+    UP[Manual upload]
+  end
+
+  subgraph Parsers[Published parser packages]
+    PM[brain-parser-markdown]
+    PD[brain-parser-docling]
+    PX[...]
+  end
+
+  subgraph Ingestion
+    CN[Connectors] --> SEL[ParserSelector]
+    SEL --> PA[Selected parser]
+    PA --> EP[Episodes]
+    EP --> CH[Chunks + context + embeddings]
+    EP --> EX[Graph extraction]
+    EP --> ST[Structural facts]
+  end
+
+  subgraph Store
+    PG[(Postgres: episodes, chunks,\npgvector, FTS, ACL, jobs)]
+    GR[(Temporal graph)]
+    BL[(Blob: original files)]
+  end
+
+  subgraph Answering
+    RT[Hybrid retrieval] --> RR[Rerank]
+    RR --> AG[Agent]
+  end
+
+  DP[[Domain pack:\nLinkML + SKOS + prompts +\nparser rules + profile + eval]]
+  REG[(Parser registry:\nallowed entry points)]
+
+  Parsers -. installed from the lockfile .-> REG
+  Sources --> CN
+  CH --> PG
+  EP --> PG
+  PA --> BL
+  EX --> GR
+  ST --> GR
+  DP -. selects and configures .-> SEL
+  REG -. specs .-> SEL
+  DP -. guides .-> EX
+  DP -. guides .-> RT
+  PG --> RT
+  GR --> RT
+  AG --> API[API / chat]
+```
+
+| Component | Responsibility |
+|---|---|
+| API | Person authentication (SSO), chat, administration of brains and sources. No business logic in routers. |
+| Connectors | One per source type. List changes, download, return the item with its metadata and ACL. Part of the core. |
+| Parser SDK **(built)** | The common contract and its CI checks. Its own versioned package. |
+| Parser packages **(built: markdown)** | One distribution per parser, with its own version and releases. |
+| Parser registry **(built)** | Discovers installed, allowed parsers at start-up. |
+| ParserSelector **(built)** | Compiled per domain pack; picks the parser for each item. |
+| Ingestion pipeline | Episodes, chunks, extraction and structural facts as idempotent jobs. |
+| Store | Postgres as the primary record; the graph as a derived index; Blob for originals. |
+| Retrieval | Configurable hybrid pipeline with a per-pack profile. |
+| Agent | A few well-defined tools over retrieval. |
+| Domain packs **(built: model, loading, checks, compilation)** | Ontology, taxonomies, parser rules, profile and evaluation per vertical. |
+| Evaluation | Question sets and annotated extraction per vertical, in CI. |
+
+## Data model
+
+| Table | Key content |
+|---|---|
+| `brains` | id, name, domain pack and pinned version, access mode |
+| `sources` | id, brain, type, target, owner, delegated connection, filters, state |
+| `source_items` | a document of a source: id at the origin, name, url, etag, last modified, origin ACL |
+| `episodes` | one section of a document |
+| `chunks` | a piece of an episode: text, context sentence, `vector(n)`, `tsvector`, brain, inherited ACL |
+| `concepts` | a brain's own SKOS concepts: preferred and alternative labels, rejected labels, scheme |
+| `entity_merges` | each confirmed entity merge, with what is needed to undo it |
+| `principals`, `memberships` | users, groups and memberships |
+| `connections` | each person's delegated (OAuth) accounts, encrypted token |
+| `jobs` | ingestion queue and trace |
+| `activity` | who changed which brain by hand |
+
+**Episode.** Deterministic id (source, document, `section_key`), content hash,
+text, heading path, `occurred_at` and `time_source`; state `active`,
+`superseded` or `removed`, plus the state of each derived index. It records the
+**parser** (`parser_name`, `parser_version`, `section_scheme`) and the
+**extraction provenance** (engine and version, model, prompt hash, pack and
+version, time). Provenance lives on the episode because every fact of an
+episode comes from the same extraction call.
+
+**Temporal graph.** Bitemporal whatever the engine: an entity has a type (an
+ontology class), a name, a summary and optionally a taxonomy concept; a fact
+has subject, predicate, object, text, `valid_from`/`valid_to` (when it is true
+in the world), `time_source` and confidence, `recorded_at`/`retracted_at` (when
+the system knew it), the episodes it comes from, and its origin (`extracted`
+or `structural`). How a new fact closes older ones depends on the relation's
+cardinality:
+
+| Cardinality | A new fact with the same subject and relation |
+|---|---|
+| `single` | closes (`valid_to`) the previous one |
+| `multi` | lives alongside the others; each closes only if something explicitly contradicts it |
+| `append` | is added; never closes and is never closed |
+
+A fact is never deleted for being contradicted; it disappears only when every
+episode it comes from disappears.
+
+## Domain packs
+
+**(built)** `company_brain.packs`: model, loader with inheritance, ontology and
+taxonomy loading, structural rules, static checks and compilation.
+
+```
+domain-packs/
+  core/                       # shared by every vertical
+    pack.yaml
+    ontology.yaml             # LinkML, cardinality on every relation
+    taxonomies/*.ttl          # SKOS
+    extraction.md             # instructions for the extractor
+    structural.yaml           # fixed rules per source type
+    eval/
+      questions.yaml
+      probe.yaml              # relational and temporal questions
+      extraction/*.yaml       # annotated texts
+  sales/
+    pack.yaml                 # imports: [core@1]
+    ...
+```
+
+### `pack.yaml`
+
+Loaded into a Pydantic model where unknown fields are errors
+(`company_brain/packs/model.py`). Fields: `name`, `version` (semver),
+`imports` (`name@major`), `requires_parsers` (name → version range),
+`ontology`, `taxonomies`, `extraction_prompt`, `structural`, `parsers` (rules),
+`relations` (retrieval tuning per relation), `retrieval` (profile) and `eval`
+(files, maximum regression and floors).
+
+A parser rule:
+
+```yaml
+parsers:
+  - match: {mime_type: application/pdf}   # fields of the item or its metadata
+    use: docling
+    options: {ocr: false}                 # kwargs of the parser's factory
+    fallback: azure_doc_intel
+    fallback_options: {model: prebuilt-layout}
+    fallback_when: {on_error: true, empty: true, min_chars_per_page: 200}
+```
+
+The rule with most `match` keys wins; on a tie, the first one. The fallback
+runs when the main parser raises, produces no text, or produces fewer
+characters per page than `min_chars_per_page` (a scanned PDF without OCR).
+
+**Cardinality is not in `pack.yaml`.** It lives only in the ontology: changing
+it forces re-extraction, so it is a major ontology change, never a tweak.
+
+### Inheritance
+
+What a pack declares replaces what it inherits, key by key: `parsers` merge by
+`match` (own rules first), `requires_parsers` merge by name with ranges
+intersected, `relations` by name, `retrieval` field by field. Taxonomies,
+extraction instructions and structural rules accumulate, imported first. If no
+installed version of a parser satisfies every range in the chain, the pack
+does not compile.
+
+### Ontology (LinkML)
+
+- A slot whose range is a class is a **relation** and declares
+  `annotations.cardinality`.
+- A slot whose range is a type or enum is an **attribute**. Declare one only if
+  something reads it: graph engines that extract attributes pay a model call per
+  entity per typed class.
+- Every class and relation has a description: the extraction model reads them.
+- `annotations.skos_scheme` binds a class to a taxonomy scheme; its instances
+  are concepts of that scheme.
+
+LinkML generates Pydantic models, JSON Schema and Mermaid diagrams from the same
+source; each pack keeps them in `generated/`.
+
+### Taxonomies (SKOS)
+
+Synonyms (`altLabel`) normalise entities and expand queries, across languages;
+hierarchy (`broader`/`narrower`) lets a question about "maintenance" include
+its kinds; mappings (`exactMatch`, `closeMatch`) relate verticals. Labels are
+matched without accents or case. Each brain may add its own concepts (clients,
+people) in the database.
+
+### Structural facts: `structural.yaml`
+
+What a source knows for certain is written by rules, without a model
+(`company_brain/packs/structural.py`):
+
+```yaml
+rules:
+  - source_type: crm_record             # which items it applies to
+    when: {is_won: false}               # optional: equality on metadata
+    subject: {type: Oportunidad, name: "{name}"}
+    facts:
+      - relation: en_etapa
+        object: {type: Etapa, concept_from: "{stage}"}
+      - relation: interesada_en
+        each: products                  # one fact per element of the list
+        as: product                     # the element's name in templates
+        object: {type: Producto, concept_from: "{product}"}
+      - relation: participa_en
+        reverse: true                   # the object is the relation's subject
+        object: {type: Persona, name: "{organizer}"}
+    attributes: {importe: "{amount}"}   # attributes of the subject
+    valid_from: "{stage_changed_at}"    # if missing, the item's date
+```
+
+- **Templates**: `{field}` and `{a.b}` read the item's metadata;
+  `{item.name}`, `{item.source_type}` and `{item.mime_type}` read the item;
+  inside an `each`, the `as` variable.
+- **Nodes** have a `type` and exactly one of `name` (a template) or
+  `concept_from` (a template resolved against the class's SKOS scheme by
+  preferred label, alternative label or notation; only for classes with a
+  `skos_scheme`). The node takes the concept's official name.
+- **Applying**: a rule whose subject cannot be rendered writes nothing; a fact
+  or attribute with a missing field, an unknown concept or a value outside its
+  enum is **skipped and reported**, never guessed. An unknown concept is
+  proposed, never created.
+- **Checks** at compile time: classes exist and are not abstract; relations
+  exist; subject and object (swapped by `reverse`) fit the relation's domain
+  and range, inheritance included; attributes exist on the subject's class;
+  `concept_from` only on classes with a scheme; templates are well formed.
+
+### Versioning
+
+Semver; a brain pins `pack@version`. **Minor**: descriptions, synonyms, parser
+rules towards a parser with the same `section_scheme`, retrieval weights.
+**Major**: classes or relations removed or renamed, a cardinality change, a
+parser rule towards another parser or another major version (new
+`section_scheme`). A major forces reprocessing or re-extraction, at a cost. No
+version is activated without passing its evaluation.
+
+## Parsers
+
+### Why they are separate distributions
+
+They change at another pace (a parser improves when a hard document shows up);
+their dependencies are heavy and different (Docling pulls layout models and
+PyTorch, a CRM parser only an HTTP client); a vertical may need a parser that
+another does not, written by another team; and a parser is easy to test in
+isolation: a file goes in, Markdown comes out.
+
+### Contract: `brain-parser-sdk` **(built)**
+
+Its major version **is** the contract version: a parser built against
+`brain-parser-sdk 1.x` works with any core that speaks contract 1.
+
+- `RawItem` (source type, MIME type, name, bytes, metadata) goes in.
+- `ParsedDocument` comes out: `ParsedSection`s, each with a `section_key`
+  stable within its `section_scheme` and unique in the document, heading path,
+  Markdown, date and `time_source`; plus `ParseStats` (pages, characters).
+- `Parser` is a protocol with `supports(item)` and `async parse(item)`.
+- `ParserSpec` is what a package exports: `name`, `contract`,
+  `section_scheme`, `needs` (collaborators such as `http` or `blob`) and
+  `factory`. The parser's version is its distribution's, read from installed
+  metadata.
+- `brain_parser_sdk.testing`: `check_document`, `check_parser`,
+  `assert_golden` and `check_version_bump`.
+- `contract_schemas()`: JSON Schema of input and output, so a parser can run
+  out of process or in another language.
+
+### One package per parser
+
+```
+packages/brain-parser-markdown/
+  pyproject.toml          # version, dependencies, entry point
+  CHANGELOG.md
+  src/brain_parser_markdown/__init__.py    # SPEC
+  tests/golden/
+    onboarding.md
+    onboarding.expected.md
+    onboarding.section_keys.json
+```
+
+```toml
+[project.entry-points."company_brain.parsers"]
+markdown = "brain_parser_markdown:SPEC"
+```
+
+### What each version means
+
+| Bump | What may change | Checked in the parser's CI |
+|---|---|---|
+| Patch | Nothing observable: same Markdown, same section keys | goldens identical |
+| Minor | The Markdown, with the same section keys; new options with defaults | section keys identical |
+| Major | Section keys (and then `section_scheme` goes up), options removed or renamed, or the contract | `section_scheme` raised if keys changed; changelog entry |
+
+Changing section keys without a major and a new `section_scheme` fails the
+parser's CI (`check_version_bump`).
+
+### Lifecycle
+
+1. Develop in the parser package, with its goldens.
+2. Parser CI: SDK contract checks, goldens, version-bump check.
+3. Publish to the package index.
+4. Adopt: a pull request in the core bumps the lockfile; core CI installs,
+   compiles every domain pack against the new version and runs the affected
+   evaluations.
+5. Deploy, then reprocess (below).
+6. Roll back by reverting the lockfile; episodes record `parser_version`, so
+   what the withdrawn version processed can be listed.
+7. Retire: a version with a serious bug is yanked; core CI rejects a lockfile
+   that contains it.
+
+### One version per deployment
+
+Python installs one version of each distribution per environment, so a
+deployment runs one version of each parser, the lockfile's. If two domain packs
+ask for ranges that do not overlap, core CI fails. If the conflict is real and
+lasting, the way out is running that parser out of process behind the same
+JSON contract (not built in v1).
+
+### Registry, selection and compilation **(built)**
+
+- `discover_parsers(allowed)` reads the `company_brain.parsers` entry points
+  and **checks the allowlist (`config/parsers/allowed.yaml`) before loading**,
+  because loading an entry point runs its code. A wrong contract or a parser
+  name provided twice is an error.
+- `compile_pack(resolved, installed, deps)` runs every static check, checks each
+  required parser is installed within range, builds each rule's parser with
+  `factory(**options, **deps.provide(spec.needs))`, and fails with every
+  problem at once. An option a factory does not accept is a compilation error,
+  not an ingestion error.
+- `ParserSelector.select(item)` and `parse_with_fallback(rule, item)` pick and
+  run the parser; the outcome records which parser and version produced the
+  document, and why a fallback ran.
+- `PackCache` compiles each `pack@version` once, on first use, so a brain
+  created at run time works without a restart.
+
+### Reprocessing after a parser upgrade
+
+A document is always parsed whole by one version, so schemes never mix inside a
+document. **Patch**: nothing to do. **Minor**: new or changed documents use the
+new version; an optional job per brain reprocesses the rest (sections whose
+hash changes are superseded and re-extracted). **Major** (new `section_scheme`):
+reprocessing a document retires all its episodes and creates new ones; before
+launching it, a dry-run report per brain gives the number of documents and
+episodes and the estimated re-extraction cost, and a person approves it.
+Sections are never matched by similarity across schemes: keeping facts from
+text that no longer exists breaks principle 3.
+
+## Dependency injection
+
+Constructor injection with `Protocol` contracts and one composition root,
+without a container. `Deps` holds shared collaborators (model client, HTTP,
+blob, secrets) and gives each parser only what its spec `needs`. FastAPI's
+`Depends` stays in the HTTP layer.
+
+## Ingestion
+
+One idempotent, retryable job per document: download (connector, with ACL);
+parse (`select` + `parse_with_fallback`); episodes (deterministic id, content
+hash compared with the document's active episodes: equal → nothing, changed →
+new episode and the old one superseded, gone → removed, same text active in
+another document of the brain → duplicate, not reprocessed); chunks with a
+context sentence (cheap model, cached by hash), lexical and vector indexes;
+structural facts; graph extraction with the pack's ontology, the previous
+section as context and the synonyms of the concepts the episode names; then
+cardinality reconciliation. Never two extractions of the same brain at once.
+
+## Graph and extraction
+
+Behind a `GraphStore` protocol (add and remove episodes, write structural
+facts, reconcile, search facts, neighbours, entity timeline, merge and undo).
+Option A to start: Graphiti on Neo4j. Option B: our own extractor and
+bitemporal tables in Postgres (or Apache AGE). Phase 3 decides with data.
+
+With Graphiti, its own model decides what to invalidate without knowing the
+cardinality, so after each episode a `reconcile` step reopens facts of `multi`
+and `append` relations that it closed, and closes the previous `single` fact if
+it did not. That is a patch; its report is logged and the probe measures how
+many closures it corrects. With option B, the code decides closures by design.
+
+Graph queries are fixed and parameterised and always filtered by brain; never
+text-to-Cypher or model-written SQL. A brain's graph can be rebuilt from its
+episodes. Embeddings never leave through the API.
+
+## Entity resolution
+
+Proposals come from rules, not a model: same spelling without accents, first
+name or initials of a longer name, a person's email, a company with and without
+its legal form, taxonomy `altLabel`s. A person confirms each proposal; yes and
+no can both be undone, and a no is remembered. Entities of classes with a
+`skos_scheme` are always bound to a concept; one that matches none is proposed
+as a new concept, never created silently.
+
+## Retrieval and agent
+
+Lexical (FTS) and vector search in parallel over chunks, filtered by brain and
+ACL, fused with weighted Reciprocal Rank Fusion; graph facts (current or
+`as_of` a date); neighbour expansion (`graph_hops`, 0 to 3); taxonomy expansion;
+joint rerank of facts and chunks with minimums of each and a recency weight;
+results with citations. Each step is switched and limited per brain, with the
+pack's profile as default.
+
+Agent tools: `search` (the whole pipeline), `explore_entity`, `timeline`,
+`what_changed`, `read_document`. A tool never raises into the chat; permission
+is checked on every call; answers always cite and may say "I don't know". For
+relational or multi-hop questions the agent may decompose and retrieve once
+more.
+
+## Evaluation
+
+In CI and before activating any change of pack, model, parser or retrieval.
+Sets per vertical: general (30–50 questions with expected answer, documents
+that must be cited and type), graph probe (at least 100 relational and temporal
+questions), negatives (the answer does not exist, or the asker may not see it),
+temporal traps, changes since a date, languages (including cross-language),
+annotated extraction, and parser goldens. Metrics: accuracy (rubric-based LLM
+judge, hand-checked on a sample), source recall, faithfulness, correct "don't
+know", extraction precision and recall, correct closures, cost and latency. A
+change passes if it does not regress more than `max_regression` against the
+active version and stays above the `floors`.
+
+## Permissions
+
+Brains are `open`, `members` (users and groups) or `personal`; being admin does
+not grant use; contributing to a brain is a separate permission. Documents keep
+the origin's ACL when the connector knows it; chunks and episodes inherit it and
+retrieval filters by it. Graph facts are visible if at least one of their
+episodes is; the leak through entity summaries is handled by generating
+summaries at query time from visible facts, partitioning the graph, or keeping
+restricted documents in separate brains (open decision). Delegated connectors
+read with the person's own account.
+
+## Roadmap
+
+| Phase | Delivers | Exit criterion | State |
+|---|---|---|---|
+| 0 | Repo, CI; domain pack format and validation; parser SDK and a first parser package; discovery and allowlist; `core` pack | an invalid pack, or one that requires a missing or out-of-range parser, breaks CI; the parser CI rejects a section-key change without a major | **in progress**: all but migrations, the Docling parser and a package index |
+| 1 | Ingestion of 2 sources (upload + SharePoint) into episodes and chunks; general evaluation set of the first vertical | idempotent ingestion tested; evaluation runnable | |
+| 2 | Hybrid retrieval, chunk context, agent with citations | baseline measured | |
+| 3 | Graph probe: ~50 documents extracted, ≥100 probe questions, compared with phase 2 | the graph beats the baseline by a margin fixed before measuring | |
+| 4 | SKOS taxonomy in retrieval and normalisation | measured improvement | |
+| 5 | Full graph with the pack's ontology, cardinality and reconciliation | better relational and temporal answers at acceptable cost | |
+| 6 | Entity resolution with human confirmation | | |
+| 7 | Per-document permissions and the policy for derived facts; delegated connectors | negative permission tests pass | |
+| 8 | Second vertical, with at least one new parser released on its own cycle | switching vertical without touching the core | |
+
+## Decisions
+
+| ID | Decision | Reason | Discarded |
+|---|---|---|---|
+| D-01 | Episodes as the primary record; the rest are derived indexes | Rebuild graph, vectors and lexical index when ontology, model or parser change; the graph engine stays swappable | Graph as the truth; whole documents |
+| D-02 | Postgres + pgvector at the core; graph behind `GraphStore` | Few pieces; transactions, ACL and jobs in one place | A dedicated vector database; schemaless stores without migrations |
+| D-03 | Parsers share a contract and are selected by pack rules | Ingestion knows no implementation; switching parser is configuration | Parsers hard-wired by file type |
+| D-04 | Domain packs contain no code | Keeps configuration reviewable; no unreviewed code runs | Packs with their own Python modules |
+| D-05 | Constructor injection + `Protocol` + one composition root | Explicit and easy to test | A container from day one; `Depends` in business logic |
+| D-07 | Cardinality per relation (`single`/`multi`/`append`) | Avoids closing valid facts | "A new fact always closes the previous one" |
+| D-08 | A new `section_scheme` is handled by reprocessing, with a report and approval | Correct, no special code, cost visible upfront | Fuzzy matching of sections |
+| D-09 | Graph probe after the hybrid baseline, with its own question set | Compare against something measured, with enough questions | Probing before a baseline exists |
+| D-10 | Python for the whole system | Graphiti, Docling, LinkML and rdflib are Python | C# / .NET |
+| D-11 | Fixed, parameterised graph queries | Safety and predictability | Text-to-Cypher |
+| D-12 | Rule-based entity resolution with human confirmation and undo | A wrong merge pollutes knowledge | Automatic merging by a model |
+| D-13 | Each parser is its own distribution with fixed-meaning semver, discovered through entry points | Independent lifecycle; heavy dependencies isolated; other teams can contribute | Parsers inside the core |
+| D-14 | One version of each parser per deployment, pinned in the lockfile | What Python allows; conflicts surface in CI | Several versions in one process |
+| D-15 | Extraction provenance on the episode | All facts of an episode come from one call | Provenance on every fact |
+| D-16 | Cardinality only in the ontology | Changing it forces re-extraction; it must not be tweakable in passing | Overriding it from `pack.yaml` |
+| D-17 | Allowlist of parser distributions, checked before loading | Loading an entry point runs code | Loading everything installed |
+
+Open: the final graph engine; how brains migrate across major pack versions;
+permissions on derived facts; model and embedding provider; BM25 or Postgres
+FTS; cloud; agent framework; when parsers go out of process; one repository per
+parser or a monorepo; which package index.

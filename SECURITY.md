@@ -20,9 +20,9 @@ These properties are built and tested to hold; a violation is a security bug.
 
 - **Only allowed parser distributions are loaded.** The registry checks the
   allowlist *before* `EntryPoint.load()`, because loading an entry point runs
-  its code (spec §6.7, D-17).
+  its code (decision D-17).
 - **Domain packs contain no code.** They are YAML, LinkML, Turtle and Markdown,
   validated with `extra="forbid"` models.
 - **Graph queries are fixed and parameterised**, always filtered by brain. Model
-  output is never turned into Cypher or SQL (spec D-11).
+  output is never turned into Cypher or SQL (decision D-11).
 - **No secrets in git.** Configuration names secrets; it never contains them.

@@ -15,7 +15,7 @@ default_range: string
 imports:
   - linkml:types
 
-# Convenciones de este esquema (las comprueba compile_pack, §5.4 del spec):
+# Convenciones de este esquema (las comprueba compile_pack; ver docs/architecture.md):
 # - Un slot cuyo range es una clase es una RELACIÓN (arista del grafo, con
 #   validez temporal) y lleva annotations.cardinality: single | multi | append.
 # - Un slot cuyo range es un tipo o un enum es un ATRIBUTO del nodo. Solo se

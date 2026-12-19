@@ -1,4 +1,4 @@
-"""Checks every parser runs in its own CI (spec §6.2 and §6.4).
+"""Checks every parser runs in its own CI.
 
 - ``check_document``: a ``ParsedDocument`` is well formed.
 - ``check_parser``: a ``ParserSpec`` builds a parser that keeps the contract on
@@ -6,7 +6,7 @@
 - ``assert_golden``: output matches the golden files (set ``UPDATE_GOLDENS=1``
   to rewrite them deliberately).
 - ``check_version_bump``: the version change matches what changed in the
-  goldens, with the fixed semver meaning of spec §6.4.
+  goldens, with the fixed semver meaning of parser versions.
 """
 
 from __future__ import annotations
@@ -109,8 +109,8 @@ def assert_golden(doc: ParsedDocument, golden_dir: Path, name: str, *, update: b
         return
     expected_keys = json.loads(keys_path.read_text(encoding="utf-8"))
     assert keys == expected_keys, (
-        f"{name}: section_key changed; that is a major version and a new section_scheme "
-        f"(spec §6.4).\nexpected {expected_keys}\ngot      {keys}"
+        f"{name}: section_key changed; that is a major version and a new section_scheme."
+        f"\nexpected {expected_keys}\ngot      {keys}"
     )
     expected_md = md_path.read_text(encoding="utf-8")
     assert rendered == expected_md, f"{name}: Markdown differs from {md_path.name}"
@@ -137,7 +137,7 @@ def _parse(version: str) -> tuple[int, int, int]:
 
 
 def check_version_bump(previous: Release, current: Release) -> list[str]:
-    """Problems with the version change from ``previous`` to ``current`` (spec §6.4).
+    """Problems with the version change from ``previous`` to ``current``
 
     - patch: nothing observable changes (same Markdown, same keys);
     - minor: Markdown may change, keys may not;

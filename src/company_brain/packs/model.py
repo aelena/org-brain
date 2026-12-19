@@ -1,4 +1,4 @@
-"""The ``pack.yaml`` model (architecture §Domain packs). Unknown fields are errors."""
+"""The ``pack.yaml`` model (docs/architecture.md, Domain packs). Unknown fields are errors."""
 
 from __future__ import annotations
 

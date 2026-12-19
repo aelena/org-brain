@@ -1,6 +1,6 @@
 """Loading domain packs from a directory and resolving their ``imports``.
 
-Inheritance (architecture §Domain packs): what a pack declares replaces what it
+Inheritance (docs/architecture.md, Domain packs): what a pack declares replaces what it
 inherits, key by key.
 
 - ``parsers`` merge by ``match``: a rule with the same ``match`` replaces the

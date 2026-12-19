@@ -1,6 +1,6 @@
 # brain-parser-sdk
 
-The contract every Company Brain parser implements (spec §6.2).
+The contract every Company Brain parser implements (see docs/architecture.md, Parsers).
 
 A parser is a separate Python distribution that exposes a `ParserSpec` through
 an entry point in the `company_brain.parsers` group:
