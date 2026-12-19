@@ -33,6 +33,10 @@ under `packages/` keeps its own changelog. The format follows
   across documents (skipped, and promoted when their original is retired),
   undoing an edit reuses the old episode. Migration 0002 adds the state of
   each derived index to episodes.
+- Chunker (`company_brain.ingest.chunks`): blocks packed up to a size, code
+  fences and paragraphs kept whole, full-text vector in the brain's language
+  with the heading path weighted higher; pending episodes taken with
+  `SKIP LOCKED`.
 - `brain-parser-docling` 1.0.0 in the allowlist; the `core` pack (1.1.0)
   accepts `docling >=1.0,<2`.
 - CI job for PDFs with Docling's layout model (the `pdf` extra).

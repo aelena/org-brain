@@ -505,6 +505,20 @@ Retired episodes keep their row and lose their chunks. When the original of a
 duplicate is retired, its oldest duplicate takes its place and gets indexed,
 so a text shared by two documents does not leave the brain with the first one.
 
+### Chunks **(built, without context or vectors)**
+
+`company_brain.ingest.chunks`: `split_chunks` cuts an episode into blocks
+(paragraphs, lists, tables, fenced code), never cutting a block that fits, and
+packs them up to 1,800 characters (about 450 tokens; characters stand in for
+tokens until the provider and its tokenizer are chosen). A block too big alone
+is cut by sentences, then at a space; a small tail joins the previous chunk.
+`build_chunks` indexes the active, non-duplicate episodes whose
+`chunks_status` is `pending`, taking them with `FOR UPDATE SKIP LOCKED` so two
+workers never collide, and marks them `done`; rebuilding replaces an episode's
+chunks. The full-text vector uses the brain's `language`, with the heading
+path weighted above the text. The context sentence and the embedding arrive
+with the model provider.
+
 ## Graph and extraction
 
 Behind a `GraphStore` protocol (add and remove episodes, write structural
