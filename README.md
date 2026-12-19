@@ -145,10 +145,18 @@ resolved = PackRepository(Path("domain-packs")).resolve("sales@0")
 report = check_pack(resolved)
 
 record = RawItem(
-    source_type="crm_record", mime_type="application/json", name="opp.json", content=b"",
-    metadata={"name": "ACME - Maintenance 2027", "account": "ACME", "stage": "Negotiation",
-              "owner": "Ana Ruiz", "products": ["Preventive maintenance"],
-              "stage_changed_at": "2026-11-12"},
+    source_type="crm_record",
+    mime_type="application/json",
+    name="opp.json",
+    content=b"",
+    metadata={
+        "name": "ACME - Maintenance 2027",
+        "account": "ACME",
+        "stage": "Negotiation",
+        "owner": "Ana Ruiz",
+        "products": ["Preventive maintenance"],
+        "stage_changed_at": "2026-11-12",
+    },
 )
 result = apply_structural(resolved.structural, record, report.ontology, report.taxonomy)
 for fact in result.facts:
