@@ -18,7 +18,9 @@ from brain_parser_sdk.testing import (
     assert_golden,
     check_document,
     check_parser,
+    check_release,
     check_version_bump,
+    release_from_goldens,
     render_golden,
 )
 from pydantic import ValidationError
@@ -120,6 +122,33 @@ def _release(version: str, scheme: int, keys: list[str], md: str = "m") -> Relea
 def test_version_bump_rules(current: Release, ok: bool) -> None:
     problems = check_version_bump(_release("1.0.0", 1, ["a"]), current)
     assert (problems == []) is ok, problems
+
+
+def test_release_snapshots(tmp_path: Path) -> None:
+    goldens, releases = tmp_path / "golden", tmp_path / "releases"
+    goldens.mkdir()
+    assert check_release(goldens, releases, "1.0.0", 1) == [f"no golden files in {goldens}"]
+    assert_golden(_doc("intro"), goldens, "g", update=True)
+    assert "no release snapshot" in check_release(goldens, releases, "1.0.0", 1)[0]
+    assert check_release(goldens, releases, "1.0.0", 1, record=True) == []
+    assert release_from_goldens(goldens, "1.0.0", 1).section_keys == {"g": ["intro"]}
+    assert check_release(goldens, releases, "1.0.0", 1) == []  # unchanged, same version
+
+    assert_golden(_doc("intro", text="new"), goldens, "g", update=True)
+    assert "output differs from the released 1.0.0" in check_release(goldens, releases, "1.0.0", 1)[0]
+    assert check_release(goldens, releases, "1.0.1", 1) == [
+        "Markdown changed: that requires at least a minor version"
+    ]
+    assert check_release(goldens, releases, "1.1.0", 1, record=True) == []
+    assert sorted(p.name for p in releases.iterdir()) == ["1.0.0.json", "1.1.0.json"]
+
+    assert_golden(_doc("usage", text="new"), goldens, "g", update=True)
+    assert check_release(goldens, releases, "1.2.0", 1, record=True) == [
+        "section keys changed: that requires a major version",
+        "section keys changed: section_scheme must go up",
+    ]
+    assert not (releases / "1.2.0.json").exists()  # a failing check records nothing
+    assert check_release(goldens, releases, "2.0.0", 2) == []
 
 
 def test_render_and_schemas() -> None:

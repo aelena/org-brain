@@ -1,0 +1,17 @@
+{
+  "version": "1.0.0",
+  "section_scheme": 1,
+  "section_keys": {
+    "onboarding": [
+      "_preamble",
+      "onboarding-comercial",
+      "onboarding-comercial/herramientas",
+      "onboarding-comercial/herramientas/acceso-al-crm",
+      "onboarding-comercial/etapas-del-embudo",
+      "onboarding-comercial/herramientas-2"
+    ]
+  },
+  "markdown": {
+    "onboarding": "<!-- section: _preamble |  -->\nGuía interna para quien entra en el equipo comercial.\n\n<!-- section: onboarding-comercial | Onboarding comercial -->\n# Onboarding comercial\n\nBienvenida al equipo. Este documento resume lo que necesitas la primera semana.\n\n<!-- section: onboarding-comercial/herramientas | Onboarding comercial > Herramientas -->\n## Herramientas\n\nUsamos el CRM para todas las oportunidades. Nada de hojas de cálculo paralelas.\n\n<!-- section: onboarding-comercial/herramientas/acceso-al-crm | Onboarding comercial > Herramientas > Acceso al CRM -->\n### Acceso al CRM\n\nPide el alta a operaciones el primer día.\n\n```bash\n# Esto no es un encabezado:\n# Configuración\ncrm login --sso\n```\n\n#### Detalle que no abre sección\n\nLos encabezados de nivel 4 se quedan dentro de su sección.\n\n<!-- section: onboarding-comercial/etapas-del-embudo | Onboarding comercial > Etapas del embudo -->\n## Etapas del embudo\n\nProspecto, cualificada, propuesta, negociación, ganada o perdida.\n\n<!-- section: onboarding-comercial/herramientas-2 | Onboarding comercial > Herramientas -->\n## Herramientas\n\nUn segundo apartado con el mismo título: su clave lleva sufijo.\n"
+  }
+}

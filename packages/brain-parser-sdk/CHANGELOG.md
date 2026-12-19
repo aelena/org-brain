@@ -12,4 +12,7 @@ contract 1.
   the `Parser` protocol and `ParserSpec`.
 - `brain_parser_sdk.testing`: contract checks, golden files and the
   version-bump rule (a changed section key needs a major and a new scheme).
+- `check_release` and `release_from_goldens`: the version-bump rule against
+  the snapshot of the last released version kept next to each parser
+  (`releases/<version>.json`, written with `RECORD_RELEASE=1`).
 - `contract_schemas()`: JSON Schema of the contract for out-of-process parsers.

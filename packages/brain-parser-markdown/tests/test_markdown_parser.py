@@ -1,13 +1,15 @@
 from __future__ import annotations
 
+from importlib.metadata import version
 from pathlib import Path
 
 import pytest
 from brain_parser_markdown import SPEC, MarkdownParser, slug
 from brain_parser_sdk import RawItem
-from brain_parser_sdk.testing import assert_golden, check_parser
+from brain_parser_sdk.testing import assert_golden, check_parser, check_release
 
 GOLDEN = Path(__file__).parent / "golden"
+RELEASES = Path(__file__).parents[1] / "releases"
 
 
 def _item(path: Path, mime: str = "text/markdown") -> RawItem:
@@ -65,3 +67,8 @@ def test_slug() -> None:
     assert slug("Etapas del Embudo: 2027!") == "etapas-del-embudo-2027"
     assert slug("Negociación") == "negociacion"
     assert slug("···") == "section"
+
+
+def test_version_against_last_release() -> None:
+    """Goldens and version keep the semver meaning against the last released snapshot."""
+    assert check_release(GOLDEN, RELEASES, version("brain-parser-markdown"), SPEC.section_scheme) == []

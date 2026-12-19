@@ -38,7 +38,10 @@ Never push red.
   `packages/` with its own `pyproject.toml`, `CHANGELOG.md`, entry point in the
   `company_brain.parsers` group and golden files. Its version follows the fixed
   semver meaning in [Parsers](docs/architecture.md#what-each-version-means): changing any `section_key` is a major bump and
-  raises `section_scheme`.
+  raises `section_scheme`. Its tests call `check_release`, which compares the
+  goldens and version with the snapshot of the last release in `releases/`;
+  the commit that releases a version records its snapshot with
+  `RECORD_RELEASE=1 uv run pytest packages/<parser>`.
 - **Constructor injection only.** Collaborators arrive through constructors and
   `Deps.provide`; only the composition root knows concrete implementations. No
   module-level clients, no global configuration reads.

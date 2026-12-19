@@ -15,4 +15,7 @@ path gets `-2`, `-3`... in order of appearance. Text before the first heading is
 
 Golden files live in `tests/golden/`. Regenerate them deliberately with
 `UPDATE_GOLDENS=1 uv run pytest packages/brain-parser-markdown`, and bump the
-version as the changelog says.
+version as the changelog says. `releases/` keeps what each released version
+produced; the tests reject a version that does not match what changed since the
+last one. Releasing a version records its snapshot:
+`RECORD_RELEASE=1 uv run pytest packages/brain-parser-markdown`.

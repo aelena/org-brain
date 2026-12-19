@@ -7,6 +7,9 @@
   to rewrite them deliberately).
 - ``check_version_bump``: the version change matches what changed in the
   goldens, with the fixed semver meaning of parser versions.
+- ``check_release``: the same rule against the snapshot of the last released
+  version kept next to the parser (``releases/<version>.json``); set
+  ``RECORD_RELEASE=1`` when releasing to write the new snapshot.
 """
 
 from __future__ import annotations
@@ -27,7 +30,9 @@ __all__ = [
     "assert_golden",
     "check_document",
     "check_parser",
+    "check_release",
     "check_version_bump",
+    "release_from_goldens",
     "render_golden",
 ]
 
@@ -161,4 +166,62 @@ def check_version_bump(previous: Release, current: Release) -> list[str]:
         problems.append("section_scheme changed without a major version")
     if md_changed and not minor_bump:
         problems.append("Markdown changed: that requires at least a minor version")
+    return problems
+
+
+def release_from_goldens(golden_dir: Path, version: str, section_scheme: int) -> Release:
+    """The ``Release`` the golden files in ``golden_dir`` describe."""
+    keys = {
+        p.name.removesuffix(".section_keys.json"): json.loads(p.read_text(encoding="utf-8"))
+        for p in sorted(golden_dir.glob("*.section_keys.json"))
+    }
+    markdown = {
+        p.name.removesuffix(".expected.md"): p.read_text(encoding="utf-8")
+        for p in sorted(golden_dir.glob("*.expected.md"))
+    }
+    return Release(version=version, section_scheme=section_scheme, section_keys=keys, markdown=markdown)
+
+
+def check_release(
+    golden_dir: Path,
+    releases_dir: Path,
+    version: str,
+    section_scheme: int,
+    *,
+    record: bool | None = None,
+) -> list[str]:
+    """Check the current goldens and version against the last released snapshot.
+
+    - Same version as the last snapshot: nothing observable may have changed.
+    - Newer version: ``check_version_bump`` against that snapshot.
+    - ``record`` (or ``RECORD_RELEASE=1``) writes ``<version>.json`` once the
+      checks pass; do it in the commit that releases the version.
+    """
+    if record is None:
+        record = os.environ.get("RECORD_RELEASE") == "1"
+    current = release_from_goldens(golden_dir, version, section_scheme)
+    if not current.section_keys:
+        return [f"no golden files in {golden_dir}"]
+    snapshots = sorted(
+        (Release.model_validate_json(p.read_text(encoding="utf-8")) for p in releases_dir.glob("*.json")),
+        key=lambda r: _parse(r.version),
+    )
+    problems: list[str] = []
+    if snapshots:
+        last = snapshots[-1]
+        if _parse(version) == _parse(last.version):
+            if current != last:
+                problems.append(
+                    f"output differs from the released {last.version}: raise the version "
+                    "(patch, minor or major as check_version_bump explains)"
+                )
+            return problems
+        problems = check_version_bump(last, current)
+    elif not record:
+        problems.append(f"no release snapshot in {releases_dir}: record one with RECORD_RELEASE=1")
+    if record and not problems:
+        releases_dir.mkdir(parents=True, exist_ok=True)
+        (releases_dir / f"{version}.json").write_text(
+            current.model_dump_json(indent=2) + "\n", encoding="utf-8", newline="\n"
+        )
     return problems
