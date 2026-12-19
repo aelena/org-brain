@@ -7,6 +7,7 @@ from typing import Any
 
 import pytest
 import yaml
+from brain_parser_docling import pdf_available
 from brain_parser_sdk import ParsedDocument, ParsedSection, ParserSpec, ParseStats, RawItem
 
 from company_brain.cli import main
@@ -274,6 +275,33 @@ async def test_end_to_end_with_the_real_markdown_parser(packs_copy: Path) -> Non
     out = await parse_with_fallback(compiled.parsers.select(item), item)
     assert [s.section_key for s in out.document.sections] == ["uno", "dos"]
     assert out.parser.distribution == "brain-parser-markdown" and out.section_scheme == 1
+
+
+REAL_PARSERS = {"brain-parser-markdown", "brain-parser-docling"}
+PROPUESTA = Path(__file__).resolve().parents[1] / "packages/brain-parser-docling/tests/golden/propuesta.docx"
+
+
+@pytest.mark.skipif(not pdf_available(), reason="core sends PDFs to docling: needs its pdf extra")
+async def test_end_to_end_with_the_real_docling_parser(repo: PackRepository) -> None:
+    installed = {**discover_parsers(REAL_PARSERS), "azure_doc_intel": INSTALLED["azure_doc_intel"]}
+    compiled = compile_pack(repo.resolve("core"), installed, Deps())
+    item = RawItem(
+        source_type="sharepoint",
+        mime_type="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+        name="propuesta.docx",
+        content=PROPUESTA.read_bytes(),
+    )
+    out = await parse_with_fallback(compiled.parsers.select(item), item)
+    assert out.parser.distribution == "brain-parser-docling" and out.fallback_reason is None
+    assert out.document.sections[1].section_key == "propuesta-de-mantenimiento-acme/alcance"
+
+
+@pytest.mark.skipif(pdf_available(), reason="checks the build error without the pdf extra")
+def test_real_docling_without_its_pdf_extra_does_not_compile_core(repo: PackRepository) -> None:
+    installed = {**discover_parsers(REAL_PARSERS), "azure_doc_intel": INSTALLED["azure_doc_intel"]}
+    with pytest.raises(ConfigError) as err:
+        compile_pack(repo.resolve("core"), installed, Deps())
+    assert any("brain-parser-docling[pdf]" in p for p in err.value.problems)
 
 
 # ------------------------------------------------------------------ CLI

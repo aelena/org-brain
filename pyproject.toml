@@ -37,6 +37,7 @@ Source = "https://github.com/aelena/org-brain"
 
 [dependency-groups]
 dev = [
+  "brain-parser-docling",
   "brain-parser-markdown",
   "mypy>=1.11",
   "pytest>=8",
@@ -62,6 +63,13 @@ members = ["packages/*"]
 [tool.uv.sources]
 brain-parser-sdk = { workspace = true }
 brain-parser-markdown = { workspace = true }
+brain-parser-docling = { workspace = true }
+
+# Used by brain-parser-docling[pdf] for torch: the CPU build, not PyPI's CUDA one.
+[[tool.uv.index]]
+name = "pytorch-cpu"
+url = "https://download.pytorch.org/whl/cpu"
+explicit = true
 
 [tool.pytest.ini_options]
 testpaths = ["tests", "packages"]
@@ -82,15 +90,20 @@ ignore = ["RUF001", "RUF002", "RUF003"]  # Spanish text in messages and docstrin
 python_version = "3.12"
 strict = true
 plugins = ["pydantic.mypy"]
-packages = ["company_brain", "brain_parser_sdk", "brain_parser_markdown"]
-mypy_path = ["src", "packages/brain-parser-sdk/src", "packages/brain-parser-markdown/src"]
+packages = ["company_brain", "brain_parser_sdk", "brain_parser_markdown", "brain_parser_docling"]
+mypy_path = [
+  "src",
+  "packages/brain-parser-sdk/src",
+  "packages/brain-parser-markdown/src",
+  "packages/brain-parser-docling/src",
+]
 
 [[tool.mypy.overrides]]
 module = ["linkml_runtime.*", "rdflib.*"]
 ignore_missing_imports = true
 
 [tool.coverage.run]
-source = ["company_brain", "brain_parser_sdk", "brain_parser_markdown"]
+source = ["company_brain", "brain_parser_sdk", "brain_parser_markdown", "brain_parser_docling"]
 branch = true
 
 [tool.coverage.report]

@@ -1,0 +1,34 @@
+{
+  "version": "1.0.0",
+  "section_scheme": 1,
+  "section_keys": {
+    "guia": [
+      "guia-de-soporte",
+      "guia-de-soporte/prioridades",
+      "guia-de-soporte/contacto"
+    ],
+    "informe": [
+      "informe-de-visita",
+      "hallazgos",
+      "conclusiones"
+    ],
+    "propuesta": [
+      "propuesta-de-mantenimiento-acme",
+      "propuesta-de-mantenimiento-acme/alcance",
+      "propuesta-de-mantenimiento-acme/alcance/plantas-incluidas",
+      "propuesta-de-mantenimiento-acme/condiciones",
+      "propuesta-de-mantenimiento-acme/alcance-2"
+    ],
+    "revision": [
+      "revision-trimestral",
+      "embudo",
+      "proximos-pasos"
+    ]
+  },
+  "markdown": {
+    "guia": "<!-- section: guia-de-soporte | Guía de soporte -->\n# Guía de soporte\n\nCómo abrir un ticket, con datos inventados.\n\n<!-- section: guia-de-soporte/prioridades | Guía de soporte > Prioridades -->\n## Prioridades\n\n- Alta: **4 h**\n- Baja: 3 días\n\n<!-- section: guia-de-soporte/contacto | Guía de soporte > Contacto -->\n## Contacto\n\nEscribe con el [formulario](https://example.com/form).\n",
+    "informe": "<!-- section: informe-de-visita | Informe de visita -->\n## Informe de visita\n\nVisita a la planta Norte el 12 de noviembre de 2026. Se revisaron los inversores.\n\n<!-- section: hallazgos | Hallazgos -->\n## Hallazgos\n\nDos inversores con alarmas de temperatura. El resto, sin incidencias.\n\n<!-- section: conclusiones | Conclusiones -->\n## Conclusiones\n\nEl cliente pide ampliar el contrato a la planta Sur.\n",
+    "propuesta": "<!-- section: propuesta-de-mantenimiento-acme | Propuesta de mantenimiento ACME -->\n# Propuesta de mantenimiento ACME\n\nDocumento comercial de ejemplo, con datos inventados.\n\n<!-- section: propuesta-de-mantenimiento-acme/alcance | Propuesta de mantenimiento ACME > Alcance -->\n## Alcance\n\nMantenimiento preventivo de tres plantas solares, con visita trimestral.\n\n<!-- section: propuesta-de-mantenimiento-acme/alcance/plantas-incluidas | Propuesta de mantenimiento ACME > Alcance > Plantas incluidas -->\n### Plantas incluidas\n\n| Planta   | Potencia   |\n|----------|------------|\n| Norte    | 12 MW      |\n| Sur      | 8 MW       |\n\n#### Detalle por inversor\n\nPor debajo del nivel de corte: se queda en su sección padre.\n\n<!-- section: propuesta-de-mantenimiento-acme/condiciones | Propuesta de mantenimiento ACME > Condiciones -->\n## Condiciones\n\nImporte anual: 48.000 EUR. Vigencia: 3 años, renovable (cláusula_7).\n\n<!-- section: propuesta-de-mantenimiento-acme/alcance-2 | Propuesta de mantenimiento ACME > Alcance -->\n## Alcance\n\nUn segundo apartado con el mismo título recibe el sufijo -2.\n",
+    "revision": "<!-- section: revision-trimestral | Revisión trimestral -->\n# Revisión trimestral\n\nEquipo comercial, datos inventados\n\n<!-- section: embudo | Embudo -->\n# Embudo\n\n- Tres oportunidades en negociación\n- Dos en propuesta\n\n<!-- section: proximos-pasos | Próximos pasos -->\n# Próximos pasos\n\n- Cerrar ACME antes de enero\n- Preparar la oferta de Beta\n"
+  }
+}

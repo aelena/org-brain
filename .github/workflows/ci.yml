@@ -37,6 +37,26 @@ jobs:
           files: coverage.xml
           fail_ci_if_error: false
 
+  docling-pdf:
+    # The pdf extra brings torch (CPU) and Docling's layout model; kept out of
+    # the main job so that one stays fast. Runs the PDF goldens and the
+    # end-to-end compile of the core pack with the real parser.
+    name: Docling PDF (layout model)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: "3.13"
+          enable-cache: true
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/huggingface
+          key: docling-models-${{ hashFiles('uv.lock') }}
+          restore-keys: docling-models-
+      - run: uv sync --all-packages --all-extras --locked
+      - run: uv run pytest packages/brain-parser-docling tests/test_compile.py
+
   packs:
     name: Domain packs
     runs-on: ubuntu-latest

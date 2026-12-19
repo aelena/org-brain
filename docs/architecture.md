@@ -112,7 +112,7 @@ flowchart LR
 | API | Person authentication (SSO), chat, administration of brains and sources. No business logic in routers. |
 | Connectors | One per source type. List changes, download, return the item with its metadata and ACL. Part of the core. |
 | Parser SDK **(built)** | The common contract and its CI checks. Its own versioned package. |
-| Parser packages **(built: markdown)** | One distribution per parser, with its own version and releases. |
+| Parser packages **(built: markdown, docling)** | One distribution per parser, with its own version and releases. |
 | Parser registry **(built)** | Discovers installed, allowed parsers at start-up. |
 | ParserSelector **(built)** | Compiled per domain pack; picks the parser for each item. |
 | Ingestion pipeline | Episodes, chunks, extraction and structural facts as idempotent jobs. |
@@ -318,7 +318,7 @@ Its major version **is** the contract version: a parser built against
   `factory`. The parser's version is its distribution's, read from installed
   metadata.
 - `brain_parser_sdk.testing`: `check_document`, `check_parser`,
-  `assert_golden` and `check_version_bump`.
+  `assert_golden`, `check_version_bump` and `check_release`.
 - `contract_schemas()`: JSON Schema of input and output, so a parser can run
   out of process or in another language.
 
@@ -349,7 +349,22 @@ markdown = "brain_parser_markdown:SPEC"
 | Major | Section keys (and then `section_scheme` goes up), options removed or renamed, or the contract | `section_scheme` raised if keys changed; changelog entry |
 
 Changing section keys without a major and a new `section_scheme` fails the
-parser's CI (`check_version_bump`).
+parser's CI. Each parser keeps, in `releases/<version>.json`, what every
+released version produced on its goldens; its tests run `check_release`, which
+applies the rule above between that snapshot and the current goldens and
+version, so no package index is needed to compare against the last release.
+The commit that releases a version records its snapshot (`RECORD_RELEASE=1`).
+Upgrading a dependency counts: a new Docling that changes the goldens is a new
+version of `brain-parser-docling`.
+
+### Heavy dependencies as extras
+
+`brain-parser-docling` reads DOCX, PPTX and HTML on `docling-slim`, without
+models or torch. PDF needs Docling's layout and table models, so it sits
+behind the `pdf` extra. The factory refuses `pdf: true` without the extra, so
+the failure shows when a pack compiles, not on the first PDF. The workspace
+resolves torch from PyTorch's CPU index (PyPI's Linux build pulls in CUDA),
+and CI runs the PDF goldens in a separate job that caches the model weights.
 
 ### Lifecycle
 
@@ -490,7 +505,7 @@ read with the person's own account.
 
 | Phase | Delivers | Exit criterion | State |
 |---|---|---|---|
-| 0 | Repo, CI; domain pack format and validation; parser SDK and a first parser package; discovery and allowlist; `core` pack | an invalid pack, or one that requires a missing or out-of-range parser, breaks CI; the parser CI rejects a section-key change without a major | **in progress**: all but migrations, the Docling parser and a package index |
+| 0 | Repo, CI; domain pack format and validation; parser SDK and a first parser package; discovery and allowlist; `core` pack | an invalid pack, or one that requires a missing or out-of-range parser, breaks CI; the parser CI rejects a section-key change without a major | **in progress**: all but migrations and a package index |
 | 1 | Ingestion of 2 sources (upload + SharePoint) into episodes and chunks; general evaluation set of the first vertical | idempotent ingestion tested; evaluation runnable | |
 | 2 | Hybrid retrieval, chunk context, agent with citations | baseline measured | |
 | 3 | Graph probe: ~50 documents extracted, ≥100 probe questions, compared with phase 2 | the graph beats the baseline by a margin fixed before measuring | |

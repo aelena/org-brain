@@ -3,3 +3,4 @@
 # entry point runs its code. Anything else installed is ignored and logged.
 distributions:
   - brain-parser-markdown
+  - brain-parser-docling

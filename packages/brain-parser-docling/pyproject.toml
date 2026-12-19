@@ -1,0 +1,46 @@
+[project]
+name = "brain-parser-docling"
+version = "1.0.0"
+description = "Company Brain parser for DOCX, PPTX, HTML and PDF on Docling: one section per heading, stable section keys."
+readme = "README.md"
+license = "Apache-2.0"
+requires-python = ">=3.12"
+authors = [{ name = "The Company Brain authors" }]
+classifiers = [
+  "Development Status :: 2 - Pre-Alpha",
+  "Programming Language :: Python :: 3",
+  "Typing :: Typed",
+]
+# docling-slim without model extras: DOCX, PPTX and HTML need no torch.
+dependencies = [
+  "brain-parser-sdk>=1,<2",
+  "docling-slim[convert-core,format-docx,format-html,format-pptx]>=2.159,<3",
+]
+
+[project.optional-dependencies]
+# PDF goes through Docling's layout and table models (torch, model weights).
+pdf = [
+  "docling-slim[format-pdf,models-local]>=2.159,<3",
+  # the table model imports cv2 but leaves OpenCV to an extra of its own
+  "docling-ibm-models[opencv-python-headless]>=4",
+  "packaging>=24",
+  "torch>=2.2",
+  "torchvision>=0.17",
+]
+
+[project.entry-points."company_brain.parsers"]
+docling = "brain_parser_docling:SPEC"
+
+[build-system]
+requires = ["hatchling>=1.25"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/brain_parser_docling"]
+
+[tool.uv.sources]
+brain-parser-sdk = { workspace = true }
+# In this workspace only (installers of the published package pick their own build):
+# the CPU wheels, since PyPI's Linux torch pulls in several GB of CUDA.
+torch = [{ index = "pytorch-cpu" }]
+torchvision = [{ index = "pytorch-cpu" }]

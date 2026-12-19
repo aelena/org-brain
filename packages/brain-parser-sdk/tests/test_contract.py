@@ -124,7 +124,8 @@ def test_version_bump_rules(current: Release, ok: bool) -> None:
     assert (problems == []) is ok, problems
 
 
-def test_release_snapshots(tmp_path: Path) -> None:
+def test_release_snapshots(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.delenv("RECORD_RELEASE", raising=False)
     goldens, releases = tmp_path / "golden", tmp_path / "releases"
     goldens.mkdir()
     assert check_release(goldens, releases, "1.0.0", 1) == [f"no golden files in {goldens}"]

@@ -59,10 +59,12 @@ means touching the core.
 | Structural rules (`structural.yaml`): validated against the ontology, applied to items | built |
 | `brain-parser-sdk`: contract 1, contract checks, golden files, the semver rule | built |
 | `brain-parser-markdown`: reference parser with golden files | built |
+| `brain-parser-docling`: DOCX, PPTX and HTML without models; PDF with Docling's layout model behind an extra | built |
+| Parser versions checked against the last released snapshot (`check_release`) | built |
 | Parser registry with an allowlist checked before loading | built |
 | `compile_pack`, `ParserSelector`, fallback on error, empty or thin output | built |
 | `brain` CLI; CI with lint, types, tests, pack checks and secret scanning | built |
-| `brain-parser-docling`, package index, database migrations | next |
+| Package index and release flow, database migrations | next |
 | Connectors, episodes, chunks, Postgres, retrieval, agent, temporal graph | designed |
 
 ## Concepts
@@ -99,7 +101,7 @@ Check every domain pack. This is what CI runs, and it needs no parsers:
 
 ```console
 $ uv run brain packs check
-ok   core@1.0.0: 6 classes, 7 relations, 0 SKOS schemes, 0 triples
+ok   core@1.1.0: 6 classes, 7 relations, 0 SKOS schemes, 0 triples
 ok   sales@0.3.0: 15 classes, 19 relations, 3 SKOS schemes, 119 triples
 2 of 2 packs pass
 ```
@@ -108,7 +110,9 @@ See which parsers are installed and allowed:
 
 ```console
 $ uv run brain parsers list
+docling              brain-parser-docling 1.0.0  allowed
 markdown             brain-parser-markdown 1.0.0  allowed
+  docling: section_scheme 1, needs nothing
   markdown: section_scheme 1, needs nothing
 ```
 
@@ -118,7 +122,6 @@ not written yet, and compilation says so:
 ```console
 $ uv run brain packs compile sales
 sales@0.3.0 does not compile
-  - requires parser docling >=1.2,<2; none is installed and allowed
   - requires parser azure_doc_intel >=1.0,<2; none is installed and allowed
   - requires parser transcript >=1.0,<2; none is installed and allowed
   - requires parser crm_record >=1.0,<2; none is installed and allowed
@@ -232,8 +235,14 @@ SPEC = ParserSpec(name="markdown", section_scheme=1, needs=(), factory=make_pars
 ```
 
 Its tests run the SDK's contract checks and compare the output with golden
-files; the version-bump check rejects a release that changes section keys
-without a major version. A deployment loads only the distributions listed in
+files; `check_release` compares them with the snapshot of the last released
+version and rejects a version that does not match what changed (section keys
+changed without a major, Markdown changed in a patch).
+
+PDF support in `brain-parser-docling` needs its `pdf` extra (torch on CPU and
+Docling's layout model): `uv sync --all-packages --all-extras`. Without it,
+DOCX, PPTX and HTML still work, and a pack that sends PDFs to `docling` does
+not compile. A deployment loads only the distributions listed in
 [`config/parsers/allowed.yaml`](config/parsers/allowed.yaml).
 
 ## Repository layout
@@ -242,6 +251,7 @@ without a major version. A deployment loads only the distributions listed in
 src/company_brain/                core: packs, parser registry, CLI
 packages/brain-parser-sdk/        the parser contract (its major version is the contract)
 packages/brain-parser-markdown/   reference parser
+packages/brain-parser-docling/    DOCX, PPTX, HTML and PDF on Docling
 domain-packs/                     core and sales example packs
 config/parsers/allowed.yaml       parser distributions this deployment may load
 docs/architecture.md              design, roadmap and decisions
@@ -294,5 +304,5 @@ license.
 
 Built on [LinkML](https://linkml.io/), [rdflib](https://rdflib.readthedocs.io/),
 [Pydantic](https://docs.pydantic.dev/) and [packaging](https://packaging.pypa.io/).
-The graph design draws on [Graphiti](https://github.com/getzep/graphiti), and
-document parsing will use [Docling](https://github.com/docling-project/docling).
+Document parsing uses [Docling](https://github.com/docling-project/docling),
+and the graph design draws on [Graphiti](https://github.com/getzep/graphiti).
