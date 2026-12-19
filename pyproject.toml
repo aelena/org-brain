@@ -92,3 +92,8 @@ ignore_missing_imports = true
 [tool.coverage.run]
 source = ["company_brain", "brain_parser_sdk", "brain_parser_markdown"]
 branch = true
+
+[tool.coverage.report]
+fail_under = 90
+show_missing = true
+exclude_also = ["if __name__ == .__main__.:"]

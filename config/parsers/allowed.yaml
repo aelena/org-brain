@@ -1,0 +1,5 @@
+# Parser distributions this deployment may load. The registry checks this list
+# before loading any entry point of the company_brain.parsers group: loading an
+# entry point runs its code. Anything else installed is ignored and logged.
+distributions:
+  - brain-parser-markdown
