@@ -21,3 +21,14 @@ class ConfigError(BrainError):
 
 class NoParserError(BrainError):
     """No rule of the pack selects a parser for an item."""
+
+
+class RejectedError(BrainError):
+    """A request that cannot be served as asked: an unsupported file, a disabled source...
+
+    ``reason`` is a stable code for callers (an API maps it to a status).
+    """
+
+    def __init__(self, reason: str, message: str) -> None:
+        self.reason = reason
+        super().__init__(message)

@@ -22,3 +22,6 @@ htmlcov/
 .idea/
 .DS_Store
 Thumbs.db
+
+# Local blob store of `brain upload` and the worker (BRAIN_BLOB_DIR)
+/.brain-blobs/

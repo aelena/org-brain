@@ -44,6 +44,7 @@ __all__ = [
     "content_hash",
     "episode_id",
     "plan_episodes",
+    "retire_item",
 ]
 
 _TRAILING_SPACE = re.compile(r"[ \t]+$", re.M)
@@ -254,6 +255,37 @@ async def _promote_duplicates(conn: AsyncConnection, retired: Sequence[str]) -> 
     return promoted
 
 
+async def _retire(conn: AsyncConnection, supersede: Sequence[str], remove: Sequence[str]) -> list[str]:
+    """Mark episodes retired, drop their chunks, promote their duplicates. Returns the promoted."""
+    for state, ids in (("superseded", supersede), ("removed", remove)):
+        if ids:
+            await conn.execute(
+                update(episodes)
+                .where(episodes.c.id.in_(ids))
+                .values(state=state, state_changed_at=func.now(), updated_at=func.now())
+            )
+    retired = [*supersede, *remove]
+    if retired:
+        await conn.execute(delete(chunks).where(chunks.c.episode_id.in_(retired)))
+    return await _promote_duplicates(conn, retired)
+
+
+async def _lock_item(conn: AsyncConnection, item_id: str) -> None:
+    locked = await conn.scalar(
+        select(source_items.c.id).where(source_items.c.id == item_id).with_for_update()
+    )
+    if locked is None:
+        raise BrainError(f"source item {item_id} does not exist")
+
+
+async def retire_item(conn: AsyncConnection, item_id: str) -> EpisodePlan:
+    """The document is gone: remove all its active episodes, in the caller's transaction."""
+    await _lock_item(conn, item_id)
+    ids = tuple(sorted(e.id for e in await _active(conn, item_id)))
+    promoted = await _retire(conn, (), ids)
+    return EpisodePlan(remove=ids, promoted=tuple(promoted))
+
+
 async def apply_episodes(
     conn: AsyncConnection,
     *,
@@ -262,13 +294,10 @@ async def apply_episodes(
     sections: Sequence[ParsedSection],
     parser: ParserInfo,
     document_date: datetime | None = None,
+    fallback_reason: str | None = None,
 ) -> EpisodePlan:
     """Plan and write in the caller's transaction. The item row is locked meanwhile."""
-    locked = await conn.scalar(
-        select(source_items.c.id).where(source_items.c.id == item_id).with_for_update()
-    )
-    if locked is None:
-        raise BrainError(f"source item {item_id} does not exist")
+    await _lock_item(conn, item_id)
     active = await _active(conn, item_id)
     hashes = {content_hash(s.markdown) for s in sections}
     plan = plan_episodes(
@@ -280,16 +309,7 @@ async def apply_episodes(
         elsewhere=await _elsewhere(conn, brain_id, item_id, hashes),
     )
 
-    for state, ids in (("superseded", plan.supersede), ("removed", plan.remove)):
-        if ids:
-            await conn.execute(
-                update(episodes)
-                .where(episodes.c.id.in_(ids))
-                .values(state=state, state_changed_at=func.now(), updated_at=func.now())
-            )
-    if plan.retired:
-        await conn.execute(delete(chunks).where(chunks.c.episode_id.in_(plan.retired)))
-
+    promoted = await _retire(conn, plan.supersede, plan.remove)
     for new in plan.create:
         skipped = "skipped" if new.duplicate_of else "pending"
         values: dict[str, Any] = {
@@ -325,7 +345,6 @@ async def apply_episodes(
             .values(ordinal=ordinal, heading_path=list(heading), updated_at=func.now())
         )
 
-    promoted = await _promote_duplicates(conn, plan.retired)
     await conn.execute(
         update(source_items)
         .where(source_items.c.id == item_id)
@@ -333,6 +352,7 @@ async def apply_episodes(
             parser_name=parser.name,
             parser_version=parser.version,
             section_scheme=parser.section_scheme,
+            fallback_reason=fallback_reason,
             ingested_at=func.now(),
             updated_at=func.now(),
         )

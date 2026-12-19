@@ -8,6 +8,9 @@ brain parsers schema                       JSON Schema of the parser contract
 brain config check [ROOT] [--packs DIR]    brains and sources in YAML, checked
 brain config apply [ROOT] [--packs DIR] [--apply]
                                            show (or write) what changes in the database
+brain upload add BRAIN SOURCE FILE...      store files and queue their ingestion
+brain upload remove BRAIN SOURCE NAME...   take documents out of a brain
+brain worker [--max-jobs N] [--forever]    run queued jobs (stops when the queue is empty)
 brain db upgrade [--revision REV]          apply migrations (BRAIN_DATABASE_URL)
 brain db current                           the database's revision and the latest one
 """
@@ -17,6 +20,7 @@ from __future__ import annotations
 import argparse
 import asyncio
 import json
+import os
 import sys
 from collections.abc import Sequence
 from importlib.metadata import entry_points
@@ -25,8 +29,9 @@ from pathlib import Path
 from brain_parser_sdk import ENTRY_POINT_GROUP, contract_schemas
 from packaging.utils import canonicalize_name
 
+from company_brain.blobs import BLOB_DIR_ENV, LocalBlobStore
 from company_brain.deps import Deps
-from company_brain.errors import ConfigError
+from company_brain.errors import ConfigError, RejectedError
 from company_brain.packs.check import check_pack
 from company_brain.packs.compile import compile_pack
 from company_brain.packs.loader import PackRepository
@@ -146,6 +151,90 @@ def _config_apply(args: argparse.Namespace) -> int:
     return asyncio.run(run(), loop_factory=loop_factory())
 
 
+def _blobs() -> LocalBlobStore:
+    return LocalBlobStore(Path(os.environ.get(BLOB_DIR_ENV, ".brain-blobs")))
+
+
+def _upload(args: argparse.Namespace) -> int:
+    from company_brain.connectors.upload import remove_upload, upload
+    from company_brain.db import create_engine, loop_factory
+
+    try:
+        engine = create_engine()
+    except ConfigError as exc:
+        print(exc, file=sys.stderr)
+        return 1
+    blobs = _blobs()
+
+    async def run() -> int:
+        failed = 0
+        try:
+            for target in args.files:
+                try:
+                    async with engine.begin() as conn:
+                        if args.command == "add":
+                            path = Path(target)
+                            result = await upload(
+                                conn,
+                                blobs,
+                                brain_id=args.brain,
+                                source_id=args.source,
+                                filename=path.name,
+                                content=path.read_bytes(),
+                            )
+                        else:
+                            result = await remove_upload(
+                                conn, brain_id=args.brain, source_id=args.source, filename=target
+                            )
+                except (RejectedError, OSError) as exc:
+                    print(f"FAIL {target}: {exc}", file=sys.stderr)
+                    failed += 1
+                    continue
+                job = f" (job {result.job_id})" if result.job_id else ""
+                print(f"{result.status:<15}{result.name}{job}")
+        finally:
+            await engine.dispose()
+        return 1 if failed else 0
+
+    return asyncio.run(run(), loop_factory=loop_factory())
+
+
+def _worker(args: argparse.Namespace) -> int:
+    from company_brain.db import create_engine, loop_factory
+    from company_brain.ingest.worker import Worker
+    from company_brain.packs.cache import PackCache
+
+    try:
+        engine = create_engine()
+        installed = discover_parsers(load_allowed(args.allowed))
+    except ConfigError as exc:
+        print(exc, file=sys.stderr)
+        return 1
+    packs = PackCache(PackRepository(args.packs).resolve, installed, Deps())
+    worker = Worker(engine, _blobs(), packs)
+
+    async def run() -> int:
+        failed = 0
+        try:
+            while args.max_jobs is None or args.max_jobs > 0:
+                outcome = await worker.run_once()
+                if outcome is None:
+                    if not args.forever:
+                        break
+                    await asyncio.sleep(2)
+                    continue
+                failed += outcome.status == "error"
+                detail = ", ".join(f"{k} {v}" for k, v in outcome.result.items() if v not in (None, 0))
+                print(f"{outcome.status:<6} job {outcome.job_id}: {detail}")
+                if args.max_jobs is not None:
+                    args.max_jobs -= 1
+        finally:
+            await engine.dispose()
+        return 1 if failed else 0
+
+    return asyncio.run(run(), loop_factory=loop_factory())
+
+
 def _db_upgrade(args: argparse.Namespace) -> int:
     from company_brain.db import upgrade
 
@@ -217,6 +306,26 @@ def build_parser() -> argparse.ArgumentParser:
         if name == "apply":
             sub.add_argument("--apply", action="store_true", help="write the changes (default: dry run)")
         sub.set_defaults(func=func)
+
+    up_ = groups.add_parser("upload", help="files given to a brain by hand").add_subparsers(
+        dest="command", required=True
+    )
+    for name, help_, what in (
+        ("add", "store files and queue their ingestion", "files"),
+        ("remove", "take documents out of a brain, by file name", "names"),
+    ):
+        sub = up_.add_parser(name, help=help_)
+        sub.add_argument("brain")
+        sub.add_argument("source")
+        sub.add_argument("files", nargs="+", metavar=what.upper())
+        sub.set_defaults(func=_upload)
+
+    wk = groups.add_parser("worker", help="run queued jobs")
+    wk.add_argument("--max-jobs", type=int)
+    wk.add_argument("--forever", action="store_true", help="keep polling when the queue is empty")
+    wk.add_argument("--packs", type=Path, default=DEFAULT_ROOT, help="domain packs directory")
+    wk.add_argument("--allowed", type=Path, default=DEFAULT_ALLOWED)
+    wk.set_defaults(func=_worker)
 
     db = groups.add_parser("db", help="database migrations").add_subparsers(dest="command", required=True)
     up = db.add_parser("upgrade", help="apply migrations to BRAIN_DATABASE_URL")

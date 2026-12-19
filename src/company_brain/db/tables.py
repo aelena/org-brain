@@ -189,7 +189,7 @@ jobs = Table(
     Column("id", BigInteger, primary_key=True, autoincrement=True),
     Column("kind", Text, nullable=False),
     Column("brain_id", Text, ForeignKey("brains.id")),
-    Column("dedupe_key", Text, comment="at most one queued or running job per key"),
+    Column("dedupe_key", Text, comment="at most one queued job per key; one may run meanwhile"),
     Column("params", JSONB, nullable=False, server_default=text("'{}'::jsonb")),
     Column("status", Text, nullable=False, server_default="queued"),
     Column("attempts", Integer, nullable=False, server_default="0"),
@@ -204,9 +204,10 @@ jobs = Table(
     CheckConstraint(_in("status", JOB_STATUSES), name="status"),
     Index("ix_jobs_queued", "run_after", postgresql_where=text("status = 'queued'")),
     Index(
-        "uq_jobs_dedupe_key_open",
+        "uq_jobs_dedupe_key_queued",
         "dedupe_key",
         unique=True,
-        postgresql_where=text("status IN ('queued', 'running')"),
+        postgresql_where=text("status = 'queued'"),
     ),
+    Index("ix_jobs_running_locked_at", "locked_at", postgresql_where=text("status = 'running'")),
 )

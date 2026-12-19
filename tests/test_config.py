@@ -38,9 +38,9 @@ def _write(root: Path, name: str, body: str | None = None) -> Path:
 
 
 def test_the_example_brain_passes(repo: PackRepository) -> None:
-    [brain] = load_config(BRAINS, repo)
-    assert brain.id == "br_sales_demo"
-    assert brain.sources[0].filters.extensions == (".docx", ".md", ".pdf", ".pptx")
+    found = {b.id: b for b in load_config(BRAINS, repo)}
+    assert set(found) == {"br_notes_demo", "br_sales_demo"}
+    assert found["br_sales_demo"].sources[0].filters.extensions == (".docx", ".md", ".pdf", ".pptx")
 
 
 @pytest.mark.parametrize(
@@ -169,7 +169,7 @@ async def test_what_cannot_change(db: AsyncEngine, tmp_path: Path) -> None:
 def test_cli_config_check(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     packs = str(ROOT / "domain-packs")
     assert main(["config", "check", str(BRAINS), "--packs", packs]) == 0
-    assert "1 brains pass" in capsys.readouterr().out
+    assert "2 brains pass" in capsys.readouterr().out
     _write(tmp_path, "bad", "id: nope\n")
     assert main(["config", "check", str(tmp_path), "--packs", packs]) == 1
     assert "FAIL" in capsys.readouterr().out
@@ -185,9 +185,9 @@ def test_cli_config_apply(
     assert "create        brain br_sales_demo" in out
     assert "dry run: nothing written" in out
     assert main([*args, "--apply"]) == 0
-    assert "2 to create" in capsys.readouterr().out
+    assert "4 to create" in capsys.readouterr().out
     assert main([*args, "--apply"]) == 0
-    assert "0 to create, 0 to update, 2 unchanged" in capsys.readouterr().out
+    assert "0 to create, 0 to update, 4 unchanged" in capsys.readouterr().out
 
 
 def test_cli_config_apply_without_database(

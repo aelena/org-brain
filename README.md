@@ -68,7 +68,8 @@ means touching the core.
 | Brains and sources in YAML: `brain config check` and `brain config apply` (dry run by default, never deletes) | built |
 | Episode builder: keep, supersede, remove, duplicates across documents | built |
 | Chunker with full-text index in the brain's language | built |
-| Upload connector, job queue, `brain ingest` | in progress (phase 1) |
+| Upload connector, local blob store, job queue in Postgres, worker: `brain upload`, `brain worker` | built |
+| SharePoint connector, phase 1 evaluation set | next |
 | Retrieval, agent, more connectors, temporal graph | designed |
 
 ## Concepts
@@ -122,8 +123,9 @@ Check every domain pack. This is what CI runs, and it needs no parsers:
 ```console
 $ uv run brain packs check
 ok   core@1.1.0: 6 classes, 7 relations, 0 SKOS schemes, 0 triples
+ok   notes@0.1.0: 6 classes, 7 relations, 0 SKOS schemes, 0 triples
 ok   sales@0.3.0: 15 classes, 19 relations, 3 SKOS schemes, 119 triples
-2 of 2 packs pass
+3 of 3 packs pass
 ```
 
 See which parsers are installed and allowed:
@@ -147,22 +149,48 @@ sales@0.3.0 does not compile
   - requires parser crm_record >=1.0,<2; none is installed and allowed
 ```
 
-Bring up Postgres (Docker), create the tables and load the example brain. A
-plain `apply` only prints the plan; `--apply` writes it:
+Bring up Postgres (Docker), create the tables and load the example brains
+from `config/brains/`. A plain `apply` only prints the plan; `--apply` writes
+it:
 
 ```console
 $ docker compose up -d --wait
 $ export BRAIN_DATABASE_URL=postgresql+psycopg://brain:brain-local-only@127.0.0.1:56432/brain
 $ uv run brain db upgrade
 database at head
-$ uv run brain config check
-ok   br_sales_demo (sales@0.3.0, 1 sources)
-1 brains pass
 $ uv run brain config apply --apply
+create        brain br_notes_demo
+create          source src_notes_demo_upload
 create        brain br_sales_demo
 create          source src_sales_demo_upload
-2 to create, 0 to update, 0 unchanged
+4 to create, 0 to update, 0 unchanged
 ```
+
+Give a document to the notes brain and run the worker. The original goes to a
+local folder (`BRAIN_BLOB_DIR`, by default `.brain-blobs/`), the job to the
+queue in Postgres, and the worker parses it into episodes and chunks:
+
+```console
+$ uv run brain upload add br_notes_demo src_notes_demo_upload examples/proposal.md
+queued         proposal.md (job 1)
+$ uv run brain worker
+done   job 1: item_id it_98b8..., action ingested, parser markdown 1.0.0, created 4, chunked 4
+```
+
+Change the price in the file and upload it again: only that section is
+reprocessed, and the old one is superseded:
+
+```console
+$ uv run brain upload add br_notes_demo src_notes_demo_upload examples/proposal.md
+queued         proposal.md (job 2)
+$ uv run brain worker
+done   job 2: item_id it_98b8..., action ingested, parser markdown 1.0.0, created 1, kept 3, superseded 1, chunked 1
+```
+
+Uploading identical bytes again says `unchanged` and queues nothing;
+`brain upload remove br_notes_demo src_notes_demo_upload proposal.md` takes the
+document out. The `sales` brain cannot ingest yet: its pack needs parsers that
+are not written.
 
 Print the parser contract as JSON Schema, for a parser written in another
 language or run out of process:

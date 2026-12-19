@@ -36,7 +36,8 @@ export BRAIN_TEST_DATABASE_URL=postgresql://brain:brain-local-only@127.0.0.1:564
 ```
 
 The password in `compose.yaml` is for a container bound to localhost and
-nothing else; never reuse it.
+nothing else; never reuse it. Uploaded originals go to `BRAIN_BLOB_DIR`
+(default `.brain-blobs/`, ignored by git).
 
 ### Migrations
 

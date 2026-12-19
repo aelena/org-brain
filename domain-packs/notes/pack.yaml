@@ -1,0 +1,23 @@
+# A minimal pack that works with the parsers that exist today: Markdown, and
+# Docling for Word, PowerPoint and HTML. It reuses the core ontology and adds
+# nothing else; it is what the quick start ingests.
+name: notes
+version: 0.1.0
+
+requires_parsers:
+  markdown: ">=1.0,<2"
+  docling: ">=1.0,<2"
+
+ontology: ../core/ontology.yaml
+taxonomies: []
+extraction_prompt: extraction.md
+
+parsers:
+  - match: {mime_type: text/markdown}
+    use: markdown
+  - match: {mime_type: application/vnd.openxmlformats-officedocument.wordprocessingml.document}
+    use: docling
+  - match: {mime_type: application/vnd.openxmlformats-officedocument.presentationml.presentation}
+    use: docling
+  - match: {mime_type: text/html}
+    use: docling

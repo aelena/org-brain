@@ -37,6 +37,14 @@ under `packages/` keeps its own changelog. The format follows
   fences and paragraphs kept whole, full-text vector in the brain's language
   with the heading path weighted higher; pending episodes taken with
   `SKIP LOCKED`.
+- Ingestion end to end: upload connector (`company_brain.connectors.upload`),
+  local content-addressed blob store, job queue in Postgres (one queued job per
+  document, `SKIP LOCKED`, retries with backoff, stale jobs requeued) and the
+  worker (`company_brain.ingest.worker`), with `brain upload add|remove` and
+  `brain worker`. Migration 0003 lets a job queue while another runs for the
+  same document.
+- `notes` example pack (Markdown and office documents with the parsers that
+  exist) and example brain `br_notes_demo`, used by the quick start.
 - `brain-parser-docling` 1.0.0 in the allowlist; the `core` pack (1.1.0)
   accepts `docling >=1.0,<2`.
 - CI job for PDFs with Docling's layout model (the `pdf` extra).

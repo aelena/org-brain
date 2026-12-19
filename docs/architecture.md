@@ -505,6 +505,33 @@ Retired episodes keep their row and lose their chunks. When the original of a
 duplicate is retired, its oldest duplicate takes its place and gets indexed,
 so a text shared by two documents does not leave the brain with the first one.
 
+### Uploads, the queue and the worker **(built)**
+
+- **Upload** (`company_brain.connectors.upload`): into a source of
+  `type: upload`, checked against the source's filters (extension, size) and
+  state. The file name is the document's identity within its source: the same
+  name replaces it, `remove` takes it out. Identical bytes, once ingested,
+  change nothing; before that, uploading them again retries a failed
+  ingestion.
+- **Blobs** (`company_brain.blobs`): the original is stored content-addressed
+  (`<brain>/<source>/<sha256><ext>`) in a local folder, behind a `BlobStore`
+  protocol that an object store will implement.
+- **Queue** (`company_brain.jobs`): jobs in Postgres, taken with
+  `FOR UPDATE SKIP LOCKED`. At most one *queued* job per document; one may run
+  meanwhile, so a change that arrives during processing is never lost. Failures
+  retry with exponential backoff up to `max_attempts`; a job left running by a
+  dead worker is requeued; a job that would requeue next to a newer one for the
+  same document closes instead.
+- **Worker** (`company_brain.ingest.worker`): one job kind, `ingest_item`,
+  which brings a document up to date with what its row says *when the job
+  runs*: an active document is read from the blob store (its hash checked),
+  parsed with its brain's pack (`PackCache`, `select`, `parse_with_fallback`),
+  turned into episodes and chunked; a removed one has its episodes retired.
+  Parsing runs outside any transaction; before writing, the row is locked and
+  its hash compared, and a document that changed meanwhile is left to the
+  newer job (`stale`). No parser for a file, or a pack that does not compile,
+  fails at once without retries.
+
 ### Chunks **(built, without context or vectors)**
 
 `company_brain.ingest.chunks`: `split_chunks` cuts an episode into blocks
@@ -589,7 +616,7 @@ read with the person's own account.
 | Phase | Delivers | Exit criterion | State |
 |---|---|---|---|
 | 0 | Repo, CI; domain pack format and validation; parser SDK and a first parser package; discovery and allowlist; `core` pack | an invalid pack, or one that requires a missing or out-of-range parser, breaks CI; the parser CI rejects a section-key change without a major | **done**, except a package index (postponed, D-20) |
-| 1 | Ingestion of 2 sources (upload + SharePoint) into episodes and chunks; general evaluation set of the first vertical | idempotent ingestion tested; evaluation runnable | **in progress**: schema and migrations built |
+| 1 | Ingestion of 2 sources (upload + SharePoint) into episodes and chunks; general evaluation set of the first vertical | idempotent ingestion tested; evaluation runnable | **in progress**: upload connector, queue, worker, episodes and chunks built; SharePoint and the evaluation set next |
 | 2 | Hybrid retrieval, chunk context, agent with citations | baseline measured | |
 | 3 | Graph probe: ~50 documents extracted, ≥100 probe questions, compared with phase 2 | the graph beats the baseline by a margin fixed before measuring | |
 | 4 | SKOS taxonomy in retrieval and normalisation | measured improvement | |

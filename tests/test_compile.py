@@ -238,7 +238,7 @@ async def test_cache_compiles_once_per_ref(repo: PackRepository) -> None:
 
 
 async def test_end_to_end_with_the_real_markdown_parser(packs_copy: Path) -> None:
-    notes = packs_copy / "notes"
+    notes = packs_copy / "memos"
     (notes / "eval").mkdir(parents=True)
     (notes / "eval" / "questions.yaml").write_text("questions: []\n", encoding="utf-8")
     (notes / "eval" / "probe.yaml").write_text("questions: []\n", encoding="utf-8")
@@ -249,7 +249,7 @@ async def test_end_to_end_with_the_real_markdown_parser(packs_copy: Path) -> Non
     (notes / "pack.yaml").write_text(
         yaml.safe_dump(
             {
-                "name": "notes",
+                "name": "memos",
                 "version": "0.1.0",
                 "imports": ["core@1"],
                 "requires_parsers": {"markdown": ">=1,<2"},
@@ -265,7 +265,7 @@ async def test_end_to_end_with_the_real_markdown_parser(packs_copy: Path) -> Non
         **discover_parsers({"brain-parser-markdown"}),
         **{k: INSTALLED[k] for k in ("docling", "azure_doc_intel")},
     }
-    compiled = compile_pack(PackRepository(packs_copy).resolve("notes"), installed, Deps())
+    compiled = compile_pack(PackRepository(packs_copy).resolve("memos"), installed, Deps())
     item = RawItem(
         source_type="upload",
         mime_type="text/markdown",
@@ -309,7 +309,7 @@ def test_real_docling_without_its_pdf_extra_does_not_compile_core(repo: PackRepo
 
 def test_cli(capsys: pytest.CaptureFixture[str], packs_copy: Path) -> None:
     assert main(["packs", "check", str(packs_copy)]) == 0
-    assert "2 of 2 packs pass" in capsys.readouterr().out
+    assert "3 of 3 packs pass" in capsys.readouterr().out
     (packs_copy / "sales" / "eval" / "probe.yaml").unlink()
     assert main(["packs", "check", str(packs_copy), "--pack", "sales"]) == 1
     assert "probe.yaml is missing" in capsys.readouterr().out
