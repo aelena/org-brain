@@ -85,7 +85,23 @@ means touching the core.
   meaning: a changed section key is a major version and a new `section_scheme`.
 
 The full design, with the reason for each decision, is in
-[docs/architecture.md](docs/architecture.md).
+[docs/architecture.md](docs/architecture.md). [docs/diagrams.md](docs/diagrams.md)
+draws it: C4 context, container and component views, the logical model
+(packages, data model, domain packs), sequence diagrams of the main flows and
+an overall picture.
+
+```mermaid
+flowchart LR
+  src[Sources] --> con[Connectors] --> sel[ParserSelector] --> par[Parsers]
+  par --> epi[Episodes] --> chk[Chunks]
+  epi --> gr[(Temporal graph)]
+  chk --> pg[(Postgres + pgvector)]
+  epi --> pg
+  pack[[Domain pack]] -. selects and configures .-> sel
+  pack -. guides .-> gr
+  pg --> ret[Hybrid retrieval] --> agt[Agent with citations]
+  gr --> ret
+```
 
 ## Quick start
 

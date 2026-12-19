@@ -3,7 +3,8 @@
 This is the public design of Company Brain. Sections marked **(built)** have
 code in this repository; the rest is the plan the code follows, phase by phase
 (see [Roadmap](#roadmap)). Decisions and their reasons are in
-[Decisions](#decisions).
+[Decisions](#decisions). Diagrams of every view are in
+[diagrams.md](diagrams.md).
 
 ## Goal
 
@@ -50,6 +51,9 @@ OWL reasoning, code inside domain packs, out-of-process parsers.
     published and retired independently of the core, against a stable contract.
 
 ## Overview
+
+More views (C4 context, containers and components, the logical model and
+sequence diagrams of each flow) are in [diagrams.md](diagrams.md).
 
 ```mermaid
 flowchart LR
