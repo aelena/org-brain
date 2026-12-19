@@ -1,21 +1,23 @@
 # Hechos que la fuente sabe con certeza: los escribe el código, sin modelo.
-# Cada regla se aplica a los elementos de su source_type; los campos entre
-# llaves salen de RawItem.metadata. Una regla cuyo campo falta no escribe nada.
-# Formato propuesto; lo valida compile_pack contra la ontología (tipos y
-# relaciones existentes, domain y range compatibles).
+# Cada regla se aplica a los elementos de su source_type. Las plantillas
+# ({campo}, {a.b}) leen RawItem.metadata; {item.name}, {item.source_type} y
+# {item.mime_type} leen el propio elemento. Un hecho cuyo campo falta no se
+# escribe (se informa). compile_pack valida tipos, relaciones, domain y range
+# contra la ontología.
 
 rules:
   - source_type: sharepoint
-    subject: {type: Documento, name: "{name}"}
+    subject: {type: Documento, name: "{item.name}"}
     facts:
       - relation: autor
         object: {type: Persona, name: "{created_by_name}"}
 
   - source_type: outlook
-    subject: {type: Evento, name: "{subject} {sent_date}"}
     when: {is_meeting_invite: true}
+    subject: {type: Evento, name: "{subject} {sent_date}"}
     facts:
       - relation: participa_en
         reverse: true                 # Persona participa_en Evento
-        each: attendees               # una por cada asistente
+        each: attendees               # un hecho por asistente
+        as: attendee
         object: {type: Persona, name: "{attendee.name}"}

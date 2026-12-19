@@ -8,13 +8,13 @@ rules:
       - relation: de_cuenta
         object: {type: Cuenta, name: "{account}"}
       - relation: en_etapa
-        object: {type: Etapa, concept_from: "{stage}"}      # se resuelve contra ventax:etapas
+        object: {type: Etapa, concept_from: "{stage}"}      # contra ventax:etapas
       - relation: propiedad_de
         object: {type: Persona, name: "{owner}"}
       - relation: interesada_en
         each: products
-        object: {type: Producto, concept_from: "{product}"}   # contra ventax:productos
-    attributes: {}                    # Oportunidad no declara atributos
+        as: product
+        object: {type: Producto, concept_from: "{product}"} # contra ventax:productos
     valid_from: "{stage_changed_at}"  # la etapa vale desde que cambió en el CRM
 
   - source_type: crm_quote

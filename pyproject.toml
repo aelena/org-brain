@@ -31,9 +31,9 @@ dependencies = [
 brain = "company_brain.cli:main"
 
 [project.urls]
-Documentation = "https://github.com/aelena/company-brain/blob/main/docs/specs.md"
-Issues = "https://github.com/aelena/company-brain/issues"
-Source = "https://github.com/aelena/company-brain"
+Documentation = "https://github.com/aelena/org-brain/blob/main/docs/architecture.md"
+Issues = "https://github.com/aelena/org-brain/issues"
+Source = "https://github.com/aelena/org-brain"
 
 [dependency-groups]
 dev = [
@@ -72,6 +72,7 @@ addopts = "--import-mode=importlib"
 [tool.ruff]
 line-length = 110
 target-version = "py312"
+extend-exclude = ["domain-packs/*/generated"]
 
 [tool.ruff.lint]
 select = ["E", "F", "W", "I", "B", "UP", "SIM", "RUF"]
@@ -80,6 +81,7 @@ ignore = ["RUF001", "RUF002", "RUF003"]  # Spanish text in messages and docstrin
 [tool.mypy]
 python_version = "3.12"
 strict = true
+plugins = ["pydantic.mypy"]
 packages = ["company_brain", "brain_parser_sdk", "brain_parser_markdown"]
 mypy_path = ["src", "packages/brain-parser-sdk/src", "packages/brain-parser-markdown/src"]
 
