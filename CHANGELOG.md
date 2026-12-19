@@ -23,6 +23,11 @@ under `packages/` keeps its own changelog. The format follows
   Alembic migration; `brain db upgrade` and `brain db current`;
   `compose.yaml` with Postgres 17 and pgvector; database tests against a
   throwaway database, run in CI with a Postgres service.
+- Brains and sources as configuration (`company_brain.config`): one YAML per
+  brain under `config/brains/`, `brain config check` (in CI) and
+  `brain config apply` (dry run by default, `--apply` writes in one
+  transaction, never deletes, refuses to move a source or change its type);
+  an example brain `br_sales_demo`.
 - `brain-parser-docling` 1.0.0 in the allowlist; the `core` pack (1.1.0)
   accepts `docling >=1.0,<2`.
 - CI job for PDFs with Docling's layout model (the `pdf` extra).

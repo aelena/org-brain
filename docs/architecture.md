@@ -167,6 +167,48 @@ cardinality:
 A fact is never deleted for being contradicted; it disappears only when every
 episode it comes from disappears.
 
+The tables of phase 1 (`brains`, `sources`, `source_items`, `episodes`,
+`chunks`, `jobs`) are built: `src/company_brain/db/tables.py`, created by the
+migrations in `src/company_brain/db/migrations/`. Chunks have no vector column
+yet; it arrives with the embedding provider.
+
+## Brains and sources as configuration **(built)**
+
+Brains and their sources are files in the configuration repository (D-18), one
+per brain, `config/brains/<brain id>.yaml`:
+
+```yaml
+id: br_sales_demo
+name: Sales demo
+pack: sales@0.3.0          # an exact version: a brain never moves pack by itself
+language: spanish          # PostgreSQL text search configuration for its chunks
+access:
+  mode: open               # or members, with principals: [group:sales, user:ana]
+sources:
+  - id: src_sales_demo_upload
+    name: Uploads
+    type: upload           # only types with a connector are accepted
+    filters:
+      extensions: [".docx", ".md", ".pdf", ".pptx"]
+      max_file_size_mb: 25
+```
+
+- `brain config check` validates every file (unknown fields, id patterns, the
+  pack resolving at that version, a source id used once across brains) and
+  reports every problem at once. CI runs it.
+- `brain config apply` compares the files with the database and prints the
+  plan: what it would create, update, and what is in the database but not in
+  the files. It writes only with `--apply`, in one transaction, under an
+  advisory lock so two deploys cannot interleave.
+- **Applying never deletes.** A brain or source missing from the files is
+  reported and left alone; retiring one is `state: archived` (brain) or
+  `state: disabled` (source), which stops ingestion and keeps what was
+  ingested.
+- **Identifiers never change**, and neither do a source's brain or type: the
+  plan refuses them. A different place to read is a new source.
+- Secrets never go in these files; a connector that needs credentials names
+  them, and the deployment provides them.
+
 ## Domain packs
 
 **(built)** `company_brain.packs`: model, loader with inheritance, ontology and

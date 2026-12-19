@@ -65,7 +65,8 @@ means touching the core.
 | `compile_pack`, `ParserSelector`, fallback on error, empty or thin output | built |
 | `brain` CLI; CI with lint, types, tests, pack checks and secret scanning | built |
 | Postgres schema (brains, sources, items, episodes, chunks, jobs) with Alembic migrations; `brain db upgrade` | built |
-| `brain config apply`, episode builder, chunker, upload connector, job queue | in progress (phase 1) |
+| Brains and sources in YAML: `brain config check` and `brain config apply` (dry run by default, never deletes) | built |
+| Episode builder, chunker, upload connector, job queue | in progress (phase 1) |
 | Retrieval, agent, more connectors, temporal graph | designed |
 
 ## Concepts
@@ -142,6 +143,23 @@ sales@0.3.0 does not compile
   - requires parser azure_doc_intel >=1.0,<2; none is installed and allowed
   - requires parser transcript >=1.0,<2; none is installed and allowed
   - requires parser crm_record >=1.0,<2; none is installed and allowed
+```
+
+Bring up Postgres (Docker), create the tables and load the example brain. A
+plain `apply` only prints the plan; `--apply` writes it:
+
+```console
+$ docker compose up -d --wait
+$ export BRAIN_DATABASE_URL=postgresql+psycopg://brain:brain-local-only@127.0.0.1:56432/brain
+$ uv run brain db upgrade
+database at head
+$ uv run brain config check
+ok   br_sales_demo (sales@0.3.0, 1 sources)
+1 brains pass
+$ uv run brain config apply --apply
+create        brain br_sales_demo
+create          source src_sales_demo_upload
+2 to create, 0 to update, 0 unchanged
 ```
 
 Print the parser contract as JSON Schema, for a parser written in another

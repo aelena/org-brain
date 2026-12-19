@@ -79,12 +79,24 @@ def database_url() -> Iterator[str]:
             conn.execute(f'DROP DATABASE IF EXISTS "{name}" WITH (FORCE)')
 
 
+def _truncate_all() -> str:
+    names = ", ".join(t.name for t in reversed(metadata.sorted_tables))
+    return f"TRUNCATE {names} RESTART IDENTITY CASCADE"
+
+
+@pytest.fixture
+def empty_database_url(database_url: str) -> str:
+    """For synchronous tests (the CLI): the session database with empty tables."""
+    with psycopg.connect(_admin_dsn(database_url), autocommit=True) as conn:
+        conn.execute(_truncate_all())
+    return database_url
+
+
 @pytest.fixture
 async def db(database_url: str) -> AsyncIterator[AsyncEngine]:
     engine = create_engine(database_url)
-    names = ", ".join(t.name for t in reversed(metadata.sorted_tables))
     async with engine.begin() as conn:
-        await conn.execute(text(f"TRUNCATE {names} RESTART IDENTITY CASCADE"))
+        await conn.execute(text(_truncate_all()))
     try:
         yield engine
     finally:

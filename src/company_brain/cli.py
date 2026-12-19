@@ -5,6 +5,9 @@ brain packs compile REF [--root] [--allowed]
                                            compile against the installed parsers
 brain parsers list [--allowed]             installed parsers and whether they are allowed
 brain parsers schema                       JSON Schema of the parser contract
+brain config check [ROOT] [--packs DIR]    brains and sources in YAML, checked
+brain config apply [ROOT] [--packs DIR] [--apply]
+                                           show (or write) what changes in the database
 brain db upgrade [--revision REV]          apply migrations (BRAIN_DATABASE_URL)
 brain db current                           the database's revision and the latest one
 """
@@ -12,6 +15,7 @@ brain db current                           the database's revision and the lates
 from __future__ import annotations
 
 import argparse
+import asyncio
 import json
 import sys
 from collections.abc import Sequence
@@ -30,6 +34,7 @@ from company_brain.parsers.registry import discover_parsers, load_allowed
 
 DEFAULT_ROOT = Path("domain-packs")
 DEFAULT_ALLOWED = Path("config/parsers/allowed.yaml")
+DEFAULT_BRAINS = Path("config/brains")
 
 
 def _packs_check(args: argparse.Namespace) -> int:
@@ -97,6 +102,50 @@ def _parsers_schema(_: argparse.Namespace) -> int:
     return 0
 
 
+def _config_check(args: argparse.Namespace) -> int:
+    from company_brain.config import load_config
+
+    try:
+        config = load_config(args.root, PackRepository(args.packs))
+    except ConfigError as exc:
+        print(f"FAIL {exc}")
+        return 1
+    for brain in config:
+        print(f"ok   {brain.id} ({brain.pack}, {len(brain.sources)} sources)")
+    print(f"{len(config)} brains pass")
+    return 0
+
+
+def _config_apply(args: argparse.Namespace) -> int:
+    from company_brain.config import apply_config, load_config, plan_config
+    from company_brain.db import create_engine, loop_factory
+
+    try:
+        config = load_config(args.root, PackRepository(args.packs))
+        engine = create_engine()
+    except ConfigError as exc:
+        print(f"FAIL {exc}", file=sys.stderr)
+        return 1
+
+    async def run() -> int:
+        try:
+            plan = await (apply_config if args.apply else plan_config)(engine, config)
+        except ConfigError as exc:
+            print(f"FAIL {exc}", file=sys.stderr)
+            return 1
+        finally:
+            await engine.dispose()
+        for change in plan.changes:
+            if change.action != "unchanged":
+                print(change)
+        print(plan.summary())
+        if not args.apply and plan.writes:
+            print("dry run: nothing written; add --apply to write")
+        return 0
+
+    return asyncio.run(run(), loop_factory=loop_factory())
+
+
 def _db_upgrade(args: argparse.Namespace) -> int:
     from company_brain.db import upgrade
 
@@ -156,6 +205,18 @@ def build_parser() -> argparse.ArgumentParser:
     lst.add_argument("--allowed", type=Path, default=DEFAULT_ALLOWED)
     lst.set_defaults(func=_parsers_list)
     parsers.add_parser("schema", help="JSON Schema of the parser contract").set_defaults(func=_parsers_schema)
+
+    cfg = groups.add_parser("config", help="brains and sources").add_subparsers(dest="command", required=True)
+    for name, func, help_ in (
+        ("check", _config_check, "check the YAML of brains and sources"),
+        ("apply", _config_apply, "compare with the database; --apply writes"),
+    ):
+        sub = cfg.add_parser(name, help=help_)
+        sub.add_argument("root", nargs="?", type=Path, default=DEFAULT_BRAINS)
+        sub.add_argument("--packs", type=Path, default=DEFAULT_ROOT, help="domain packs directory")
+        if name == "apply":
+            sub.add_argument("--apply", action="store_true", help="write the changes (default: dry run)")
+        sub.set_defaults(func=func)
 
     db = groups.add_parser("db", help="database migrations").add_subparsers(dest="command", required=True)
     up = db.add_parser("upgrade", help="apply migrations to BRAIN_DATABASE_URL")

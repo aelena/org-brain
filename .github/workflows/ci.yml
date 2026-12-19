@@ -87,6 +87,8 @@ jobs:
       - run: uv sync --all-packages --locked
       - name: Static checks of every pack
         run: uv run brain packs check domain-packs
+      - name: Brains and sources configuration
+        run: uv run brain config check
       - name: LinkML lint
         run: |
           for f in domain-packs/*/ontology.yaml; do

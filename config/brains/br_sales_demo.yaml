@@ -1,0 +1,16 @@
+# An example brain. One file per brain, named as its id; `brain config apply`
+# writes it to the database (docs/architecture.md, D-18).
+id: br_sales_demo
+name: Sales demo
+description: Proposals, meeting notes and pricing documents of the sales team.
+pack: sales@0.3.0
+language: spanish
+access:
+  mode: open
+sources:
+  - id: src_sales_demo_upload
+    name: Uploads
+    type: upload
+    filters:
+      extensions: [".docx", ".md", ".pdf", ".pptx"]
+      max_file_size_mb: 25
