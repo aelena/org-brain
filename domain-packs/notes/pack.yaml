@@ -2,7 +2,7 @@
 # Docling for Word, PowerPoint and HTML. It reuses the core ontology and adds
 # nothing else; it is what the quick start ingests.
 name: notes
-version: 0.1.0
+version: 0.1.1
 
 requires_parsers:
   markdown: ">=1.0,<2"
@@ -17,7 +17,10 @@ parsers:
     use: markdown
   - match: {mime_type: application/vnd.openxmlformats-officedocument.wordprocessingml.document}
     use: docling
+    options: {pdf: false}   # no PDFs here: compiles without the pdf extra
   - match: {mime_type: application/vnd.openxmlformats-officedocument.presentationml.presentation}
     use: docling
+    options: {pdf: false}   # no PDFs here: compiles without the pdf extra
   - match: {mime_type: text/html}
     use: docling
+    options: {pdf: false}   # no PDFs here: compiles without the pdf extra

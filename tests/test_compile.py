@@ -296,6 +296,15 @@ async def test_end_to_end_with_the_real_docling_parser(repo: PackRepository) -> 
     assert out.document.sections[1].section_key == "propuesta-de-mantenimiento-acme/alcance"
 
 
+def test_the_notes_pack_compiles_without_the_pdf_extra(
+    repo: PackRepository, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import brain_parser_docling
+
+    monkeypatch.setattr(brain_parser_docling, "pdf_available", lambda: False)
+    compile_pack(repo.resolve("notes"), discover_parsers(REAL_PARSERS), Deps())
+
+
 @pytest.mark.skipif(pdf_available(), reason="checks the build error without the pdf extra")
 def test_real_docling_without_its_pdf_extra_does_not_compile_core(repo: PackRepository) -> None:
     installed = {**discover_parsers(REAL_PARSERS), "azure_doc_intel": INSTALLED["azure_doc_intel"]}

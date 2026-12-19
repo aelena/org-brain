@@ -3,7 +3,7 @@
 id: br_notes_demo
 name: Notes demo
 description: Internal notes, proposals and slides uploaded by hand.
-pack: notes@0.1.0
+pack: notes@0.1.1
 language: english
 sources:
   - id: src_notes_demo_upload

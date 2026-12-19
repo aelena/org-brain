@@ -124,7 +124,7 @@ Check every domain pack. This is what CI runs, and it needs no parsers:
 ```console
 $ uv run brain packs check
 ok   core@1.1.0: 6 classes, 7 relations, 0 SKOS schemes, 0 triples
-ok   notes@0.1.0: 6 classes, 7 relations, 0 SKOS schemes, 0 triples
+ok   notes@0.1.1: 6 classes, 7 relations, 0 SKOS schemes, 0 triples
 ok   sales@0.3.0: 15 classes, 19 relations, 3 SKOS schemes, 119 triples
 3 of 3 packs pass
 ```
@@ -204,7 +204,7 @@ ok   sales: 44 questions (factual 12, relacional 7, temporal 5, agregada 5, nega
 $ uv run brain eval run sales --ingest-with notes
 corpus: 26 queued, 0 unchanged, 0 removed; 26 jobs: chunked 80, created 80
 
-lexical baseline of sales (corpus ingested with notes@0.1.0), first 5 documents
+lexical baseline of sales (corpus ingested with notes@0.1.1), first 5 documents
 
 type             questions  scored  recall@5  found all    MRR
 ...

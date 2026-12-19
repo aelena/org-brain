@@ -55,6 +55,12 @@ under `packages/` keeps its own changelog. The format follows
 ### Changed
 
 - The competitor of the sales samples is now the invented Grupo Revisa.
+
+### Fixed
+
+- `notes` pack 0.1.1: its Docling rules set `pdf: false`, so it compiles
+  without Docling's `pdf` extra (0.1.0 only compiled where the extra was
+  installed, which broke the quick start on a plain install).
 - `brain-parser-docling` 1.0.0 in the allowlist; the `core` pack (1.1.0)
   accepts `docling >=1.0,<2`.
 - CI job for PDFs with Docling's layout model (the `pdf` extra).
