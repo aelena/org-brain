@@ -116,8 +116,9 @@ flowchart TB
   classDef planned stroke-dasharray:5 4,stroke-width:2px
 ```
 
-`brain CLI` is built for packs and parsers; `config` and the database
-container arrive in phase 1, the worker grows through phase 1, the rest later.
+Built: `brain CLI` (packs, parsers, config, uploads, migrations), Postgres
+with its migrations, and the ingestion worker up to episodes and chunks. The
+rest arrives with its phase.
 
 ## 3. Components of the ingestion worker (C4 level 3)
 
@@ -182,9 +183,10 @@ flowchart LR
   classDef planned stroke-dasharray:5 4,stroke-width:2px
 ```
 
-Built: everything in the pack side, `ParserSelector`, the parser packages and
-the structural rules. Phase 1 builds the job runner, the upload connector, the
-episode builder and the chunker (without context sentences or vectors).
+Built: everything in the pack side, `ParserSelector`, the parser packages, the
+structural rules, and from phase 1 the job runner, the upload connector, the
+episode builder and the chunker (without context sentences or vectors yet).
+Other connectors and graph extraction come later.
 
 ## 4. Components of the API (C4 level 3)
 
@@ -244,9 +246,9 @@ flowchart BT
   subgraph core["company-brain (core)"]
     packs["packs<br/>model · loader · ontology · taxonomy<br/>structural · check · compile · cache<br/>built"]
     parsers["parsers.registry<br/>built"]
-    db["db<br/>tables · migrations<br/>in progress"]
-    config["config<br/>brains and sources YAML<br/>in progress"]
-    ingest["ingest<br/>jobs · episodes · chunks · connectors<br/>in progress"]
+    db["db<br/>tables · migrations<br/>built"]
+    config["config<br/>brains and sources YAML<br/>built"]
+    ingest["ingest · jobs · connectors<br/>episodes · chunks · upload<br/>built; more connectors planned"]
     graphmod["graph<br/>GraphStore · extraction<br/>planned"]
     api["api · agent · retrieval<br/>planned"]
     cli["cli<br/>built"]
@@ -275,8 +277,8 @@ flowchart BT
 ## 6. Logical view: data model
 
 Postgres is the primary record; the graph is derived from episodes and can be
-rebuilt. Phase 1 creates `brains`, `sources`, `source_items`, `episodes`,
-`chunks` and `jobs`; the rest arrive with their phases.
+rebuilt. `brains`, `sources`, `source_items`, `episodes`, `chunks` and `jobs`
+exist (migrations 0001 to 0003); the rest arrive with their phases.
 
 ```mermaid
 erDiagram
@@ -460,8 +462,8 @@ sequenceDiagram
 
 ## 9. Sequence: applying the configuration
 
-In progress (phase 1). Brains and sources are YAML in the config repository
-(D-18); the database reflects them. Dry-run by default.
+Built. Brains and sources are YAML in the config repository (D-18); the
+database reflects them. Dry-run by default; applying never deletes.
 
 ```mermaid
 sequenceDiagram
@@ -493,41 +495,56 @@ sequenceDiagram
 
 ## 10. Sequence: ingesting one document
 
-In progress (phase 1: upload source, episodes and chunks). Every step is
-idempotent: repeating the job with the same file changes nothing.
+Built for uploads, up to episodes and chunks. The upload stores the original
+and queues a job; the worker brings the document up to date with what its row
+says when the job runs. Repeating an upload with the same bytes changes
+nothing.
 
 ```mermaid
 sequenceDiagram
   autonumber
-  participant Q as jobs (Postgres)
-  participant J as Job runner
-  participant Co as Connector
-  participant B as Blob
+  actor P as Person
+  participant U as Upload connector
+  participant B as Blob store
+  participant DB as Postgres
+  participant W as Worker
   participant S as ParserSelector
   participant Pa as Parser
   participant E as Episode builder
   participant Ch as Chunker
-  participant DB as Postgres
   participant X as Graph extraction (planned)
 
-  J->>Q: take next job (FOR UPDATE SKIP LOCKED)
-  J->>Co: fetch(item)
-  Co->>B: store original (by content hash)
-  Co-->>J: RawItem + metadata + ACL
-  J->>S: select(item)
-  S->>Pa: parse_with_fallback
-  Pa-->>J: ParseOutcome(document, parser, version, scheme)
-  J->>DB: active episodes of this item
-  J->>E: plan(active, parsed sections)
-  E-->>J: create / keep / supersede / remove / duplicate
-  J->>DB: apply plan in one transaction
-  J->>Ch: chunk new episodes
-  Ch->>DB: chunks with tsvector
-  opt planned
-    J->>X: extract new episodes with the pack's ontology
-    X->>DB: provenance on the episode
+  P->>U: brain upload add (brain, source, file)
+  U->>DB: source enabled? filters (extension, size)
+  alt same bytes, already ingested
+    U-->>P: unchanged
+  else new or changed
+    U->>B: put original (content-addressed)
+    U->>DB: upsert source item, queue job (one queued per document)
+    U-->>P: queued
   end
-  J->>Q: done, with counts (or error and attempts + 1)
+  W->>DB: claim next job (FOR UPDATE SKIP LOCKED)
+  W->>DB: read the item as it is now
+  alt item removed
+    W->>E: retire its episodes (duplicates promoted)
+  else item active
+    W->>B: get original, check its hash
+    W->>S: select(item) with the brain's pack
+    S->>Pa: parse_with_fallback
+    Pa-->>W: ParseOutcome(document, parser, version, scheme)
+    W->>DB: lock the item, is the hash the same?
+    alt changed meanwhile
+      W-->>DB: stale: write nothing, the newer job does it
+    else same
+      W->>E: plan and apply (keep / create / supersede / remove / duplicate)
+      W->>Ch: chunk new and promoted episodes
+      Ch->>DB: chunks with weighted tsvector
+    end
+  end
+  opt planned
+    W->>X: extract new episodes with the pack's ontology
+  end
+  W->>DB: job done with counts (or retry with backoff, or error)
 ```
 
 ## 11. Sequence: answering a question
