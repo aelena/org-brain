@@ -64,8 +64,9 @@ means touching the core.
 | Parser registry with an allowlist checked before loading | built |
 | `compile_pack`, `ParserSelector`, fallback on error, empty or thin output | built |
 | `brain` CLI; CI with lint, types, tests, pack checks and secret scanning | built |
-| Package index and release flow, database migrations | next |
-| Connectors, episodes, chunks, Postgres, retrieval, agent, temporal graph | designed |
+| Postgres schema (brains, sources, items, episodes, chunks, jobs) with Alembic migrations; `brain db upgrade` | built |
+| `brain config apply`, episode builder, chunker, upload connector, job queue | in progress (phase 1) |
+| Retrieval, agent, more connectors, temporal graph | designed |
 
 ## Concepts
 

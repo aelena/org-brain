@@ -20,6 +20,19 @@ jobs:
       fail-fast: false
       matrix:
         python: ["3.12", "3.13"]
+    services:
+      postgres:
+        image: pgvector/pgvector:pg17
+        env:
+          POSTGRES_USER: brain
+          POSTGRES_PASSWORD: brain-ci-only
+          POSTGRES_DB: brain
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U brain -d brain"
+          --health-interval 2s --health-timeout 3s --health-retries 30
+    env:
+      BRAIN_TEST_DATABASE_URL: postgresql://brain:brain-ci-only@localhost:5432/brain
     steps:
       - uses: actions/checkout@v7
       - uses: astral-sh/setup-uv@v7
@@ -31,6 +44,12 @@ jobs:
       - run: uv run ruff format --check .
       - run: uv run mypy
       - run: uv run pytest --cov --cov-report=xml
+      - name: Migrate an empty database with the CLI
+        env:
+          BRAIN_DATABASE_URL: postgresql://brain:brain-ci-only@localhost:5432/brain
+        run: |
+          uv run brain db upgrade
+          uv run brain db current
       - uses: codecov/codecov-action@v7
         if: matrix.python == '3.13'
         with:

@@ -19,12 +19,15 @@ classifiers = [
   "Typing :: Typed",
 ]
 dependencies = [
+  "alembic>=1.14",
   "brain-parser-sdk>=1,<2",
   "linkml-runtime>=1.8",
   "packaging>=24",
+  "psycopg[binary]>=3.2",
   "pydantic>=2.7",
   "pyyaml>=6",
   "rdflib>=7",
+  "sqlalchemy[asyncio]>=2.0.36",
 ]
 
 [project.scripts]

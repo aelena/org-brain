@@ -5,6 +5,8 @@ brain packs compile REF [--root] [--allowed]
                                            compile against the installed parsers
 brain parsers list [--allowed]             installed parsers and whether they are allowed
 brain parsers schema                       JSON Schema of the parser contract
+brain db upgrade [--revision REV]          apply migrations (BRAIN_DATABASE_URL)
+brain db current                           the database's revision and the latest one
 """
 
 from __future__ import annotations
@@ -95,8 +97,45 @@ def _parsers_schema(_: argparse.Namespace) -> int:
     return 0
 
 
+def _db_upgrade(args: argparse.Namespace) -> int:
+    from company_brain.db import upgrade
+
+    try:
+        upgrade(revision=args.revision)
+    except ConfigError as exc:
+        print(exc, file=sys.stderr)
+        return 1
+    print(f"database at {args.revision}")
+    return 0
+
+
+def _db_current(_: argparse.Namespace) -> int:
+    from alembic.runtime.migration import MigrationContext
+    from alembic.script import ScriptDirectory
+    from sqlalchemy import create_engine
+
+    from company_brain.db import alembic_config, database_url
+
+    try:
+        url = database_url()
+    except ConfigError as exc:
+        print(exc, file=sys.stderr)
+        return 1
+    head = ScriptDirectory.from_config(alembic_config(url)).get_current_head()
+    engine = create_engine(url)
+    try:
+        with engine.connect() as conn:
+            current = MigrationContext.configure(conn).get_current_revision()
+    finally:
+        engine.dispose()
+    print(f"current {current or 'none'}, latest {head}")
+    return 0 if current == head else 1
+
+
 def build_parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(prog="brain", description="Company Brain domain packs and parsers.")
+    parser = argparse.ArgumentParser(
+        prog="brain", description="Company Brain domain packs, parsers and database."
+    )
     groups = parser.add_subparsers(dest="group", required=True)
 
     packs = groups.add_parser("packs", help="domain packs").add_subparsers(dest="command", required=True)
@@ -117,6 +156,14 @@ def build_parser() -> argparse.ArgumentParser:
     lst.add_argument("--allowed", type=Path, default=DEFAULT_ALLOWED)
     lst.set_defaults(func=_parsers_list)
     parsers.add_parser("schema", help="JSON Schema of the parser contract").set_defaults(func=_parsers_schema)
+
+    db = groups.add_parser("db", help="database migrations").add_subparsers(dest="command", required=True)
+    up = db.add_parser("upgrade", help="apply migrations to BRAIN_DATABASE_URL")
+    up.add_argument("--revision", default="head")
+    up.set_defaults(func=_db_upgrade)
+    db.add_parser("current", help="revision of the database and the latest one").set_defaults(
+        func=_db_current
+    )
     return parser
 
 

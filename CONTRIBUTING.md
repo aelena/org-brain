@@ -16,6 +16,43 @@ uv sync --all-packages      # one virtualenv for the core and every package in p
 The workspace sets `link-mode = "copy"`, so it also works on synced folders
 (OneDrive, Dropbox) and network shares.
 
+### Database
+
+Postgres 17 with pgvector runs in Docker for local work and tests:
+
+```bash
+docker compose up -d --wait            # 127.0.0.1:56432; BRAIN_PG_PORT changes it
+export BRAIN_DATABASE_URL=postgresql+psycopg://brain:brain-local-only@127.0.0.1:56432/brain
+uv run brain db upgrade                # apply migrations
+uv run brain db current                # revision of the database and the latest one
+```
+
+The database tests create their own database (`brain_test_<random>`), migrate
+it, and drop it at the end. They run when `BRAIN_TEST_DATABASE_URL` points to a
+server where that user can create databases, and are skipped otherwise:
+
+```bash
+export BRAIN_TEST_DATABASE_URL=postgresql://brain:brain-local-only@127.0.0.1:56432/brain
+```
+
+The password in `compose.yaml` is for a container bound to localhost and
+nothing else; never reuse it.
+
+### Migrations
+
+Tables live in `src/company_brain/db/tables.py` (SQLAlchemy Core) and change
+only through a migration in `src/company_brain/db/migrations/versions/`. Write
+one by autogenerating against a database at the previous head, then read and
+tidy it:
+
+```bash
+uv run python -c "from alembic import command; from company_brain.db import alembic_config; command.revision(alembic_config(), message='what changes', autogenerate=True, rev_id='0002')"
+```
+
+`test_migrations_match_the_tables` fails if the tables and the migrations
+disagree. Migrations only add or change; one that drops data needs its own
+pull request saying why.
+
 ## The gate
 
 Run exactly what CI runs before pushing:
@@ -24,7 +61,7 @@ Run exactly what CI runs before pushing:
 uv run ruff check .
 uv run ruff format --check .
 uv run mypy
-uv run pytest
+uv run pytest                       # with BRAIN_TEST_DATABASE_URL set, as CI does
 uv run brain packs check domain-packs
 ```
 

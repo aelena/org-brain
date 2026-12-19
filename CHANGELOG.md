@@ -18,6 +18,11 @@ under `packages/` keeps its own changelog. The format follows
   or thin output.
 - `brain` CLI: `packs check`, `packs compile`, `parsers list`, `parsers schema`.
 - Architecture document (`docs/architecture.md`).
+- Postgres schema for phase 1 (`company_brain.db`): brains, sources, source
+  items, episodes, chunks with a full-text `tsvector`, and a job queue; first
+  Alembic migration; `brain db upgrade` and `brain db current`;
+  `compose.yaml` with Postgres 17 and pgvector; database tests against a
+  throwaway database, run in CI with a Postgres service.
 - `brain-parser-docling` 1.0.0 in the allowlist; the `core` pack (1.1.0)
   accepts `docling >=1.0,<2`.
 - CI job for PDFs with Docling's layout model (the `pdf` extra).
