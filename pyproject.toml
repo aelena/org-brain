@@ -1,0 +1,92 @@
+[project]
+name = "company-brain"
+version = "0.1.0.dev0"
+description = "A company brain with pluggable domain packs: LinkML ontologies, SKOS taxonomies and independently versioned parsers."
+readme = "README.md"
+license = "Apache-2.0"
+license-files = ["LICENSE"]
+requires-python = ">=3.12"
+authors = [{ name = "The Company Brain authors" }]
+keywords = ["rag", "knowledge-graph", "ontology", "linkml", "skos", "company-brain"]
+classifiers = [
+  "Development Status :: 2 - Pre-Alpha",
+  "Intended Audience :: Developers",
+  "Operating System :: OS Independent",
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3.12",
+  "Programming Language :: Python :: 3.13",
+  "Topic :: Scientific/Engineering :: Information Analysis",
+  "Typing :: Typed",
+]
+dependencies = [
+  "brain-parser-sdk>=1,<2",
+  "linkml-runtime>=1.8",
+  "packaging>=24",
+  "pydantic>=2.7",
+  "pyyaml>=6",
+  "rdflib>=7",
+]
+
+[project.scripts]
+brain = "company_brain.cli:main"
+
+[project.urls]
+Documentation = "https://github.com/aelena/company-brain/blob/main/docs/specs.md"
+Issues = "https://github.com/aelena/company-brain/issues"
+Source = "https://github.com/aelena/company-brain"
+
+[dependency-groups]
+dev = [
+  "brain-parser-markdown",
+  "mypy>=1.11",
+  "pytest>=8",
+  "pytest-asyncio>=0.24",
+  "pytest-cov>=5",
+  "ruff>=0.6",
+  "types-pyyaml",
+]
+
+[build-system]
+requires = ["hatchling>=1.25"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/company_brain"]
+
+[tool.uv]
+link-mode = "copy"
+
+[tool.uv.workspace]
+members = ["packages/*"]
+
+[tool.uv.sources]
+brain-parser-sdk = { workspace = true }
+brain-parser-markdown = { workspace = true }
+
+[tool.pytest.ini_options]
+testpaths = ["tests", "packages"]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+addopts = "--import-mode=importlib"
+
+[tool.ruff]
+line-length = 110
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "SIM", "RUF"]
+ignore = ["RUF001", "RUF002", "RUF003"]  # Spanish text in messages and docstrings
+
+[tool.mypy]
+python_version = "3.12"
+strict = true
+packages = ["company_brain", "brain_parser_sdk", "brain_parser_markdown"]
+mypy_path = ["src", "packages/brain-parser-sdk/src", "packages/brain-parser-markdown/src"]
+
+[[tool.mypy.overrides]]
+module = ["linkml_runtime.*", "rdflib.*"]
+ignore_missing_imports = true
+
+[tool.coverage.run]
+source = ["company_brain", "brain_parser_sdk", "brain_parser_markdown"]
+branch = true

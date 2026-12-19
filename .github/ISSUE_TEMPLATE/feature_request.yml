@@ -1,0 +1,15 @@
+name: Feature or design change
+description: Propose a feature, a new parser, a new vertical or a change to the spec.
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem
+      description: What can't you do today? Which spec section does it touch?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposal and alternatives

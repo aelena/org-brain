@@ -1,0 +1,21 @@
+name: Bug report
+description: Something does not behave as the spec or the docs say.
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you did, what you expected and what you got instead.
+    validations:
+      required: true
+  - type: textarea
+    id: repro
+    attributes:
+      label: Reproduction
+      description: Commands, pack files or a minimal input. No secrets or real customer data.
+      render: shell
+  - type: input
+    id: version
+    attributes:
+      label: Version or commit
