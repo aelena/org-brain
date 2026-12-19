@@ -1,5 +1,5 @@
 name: Bug report
-description: Something does not behave as the spec or the docs say.
+description: Something does not behave as the docs say.
 labels: [bug]
 body:
   - type: textarea

@@ -1,12 +1,12 @@
 name: Feature or design change
-description: Propose a feature, a new parser, a new vertical or a change to the spec.
+description: Propose a feature, a new parser, a new vertical or a design change.
 labels: [enhancement]
 body:
   - type: textarea
     id: problem
     attributes:
       label: Problem
-      description: What can't you do today? Which spec section does it touch?
+      description: What can't you do today? Which section of docs/architecture.md does it touch?
     validations:
       required: true
   - type: textarea
