@@ -535,8 +535,14 @@ read with the person's own account.
 | D-15 | Extraction provenance on the episode | All facts of an episode come from one call | Provenance on every fact |
 | D-16 | Cardinality only in the ontology | Changing it forces re-extraction; it must not be tweakable in passing | Overriding it from `pack.yaml` |
 | D-17 | Allowlist of parser distributions, checked before loading | Loading an entry point runs code | Loading everything installed |
+| D-18 | Brains and sources are defined in YAML in a config repository; `brain config apply` writes them to the database | Changes are reviewed in pull requests and environments are reproducible; the tables reflect the YAML | The database as source of truth, edited through an admin API |
+| D-19 | One organisation per deployment in v1; everything scoped by `brain_id`, no `tenant_id` | Simpler schema and permissions; isolation between organisations comes from separate deployments | A `tenant_id` column or a schema per tenant |
+| D-20 | The deliverable is a container image built from this monorepo and its lockfile; no package index yet | Deployments run the image; parsers are pinned by the lockfile | Publishing to PyPI now |
 
 Open: the final graph engine; how brains migrate across major pack versions;
 permissions on derived facts; model and embedding provider; BM25 or Postgres
 FTS; cloud; agent framework; when parsers go out of process; one repository per
-parser or a monorepo; which package index.
+parser or a monorepo; which package index (revisit when a parser is written
+outside this repository, or a bad parser version must be withdrawn from
+deployments we do not control; until then, `git+…@<tag>#subdirectory=` installs
+a package from a tag).
