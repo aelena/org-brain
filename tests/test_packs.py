@@ -104,7 +104,7 @@ def test_overriding_rule_replaces_the_inherited_one(packs_copy: Path) -> None:
 def test_parser_ranges_intersect(packs_copy: Path) -> None:
     _edit(packs_copy / "sales" / "pack.yaml", requires_parsers={"docling": ">=1.4"})
     sales = PackRepository(packs_copy).resolve("sales")
-    assert sales.requires_parsers["docling"] == ">=1.2,<2,>=1.4"
+    assert sales.requires_parsers["docling"] == ">=1.0,<2,>=1.4"
 
 
 # ------------------------------------------------------------------ static checks that fail

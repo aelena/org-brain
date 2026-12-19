@@ -139,7 +139,7 @@ def test_missing_and_out_of_range_parsers_break_compilation(repo: PackRepository
     with pytest.raises(ConfigError) as err:
         compile_pack(repo.resolve("sales"), installed, Deps())
     text = "\n".join(err.value.problems)
-    assert "docling >=1.2,<2; installed: 2.0.0" in text
+    assert "docling >=1.0,<2; installed: 2.0.0" in text
     assert "crm_record >=1.0,<2; none is installed" in text
 
 
