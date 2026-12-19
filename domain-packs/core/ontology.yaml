@@ -1,0 +1,147 @@
+id: https://example.org/brain/core
+name: core
+title: Ontología núcleo del Company Brain
+description: >-
+  Tipos y relaciones comunes a todas las verticales. Cada vertical la importa y
+  la extiende. Las descripciones son lo que lee el modelo de extracción: deben
+  decir qué es cada cosa y cómo se nombra.
+version: 1.0.0
+license: Apache-2.0
+prefixes:
+  linkml: https://w3id.org/linkml/
+  cbcore: https://example.org/brain/core/
+default_prefix: cbcore
+default_range: string
+imports:
+  - linkml:types
+
+# Convenciones de este esquema (las comprueba compile_pack, §5.4 del spec):
+# - Un slot cuyo range es una clase es una RELACIÓN (arista del grafo, con
+#   validez temporal) y lleva annotations.cardinality: single | multi | append.
+# - Un slot cuyo range es un tipo o un enum es un ATRIBUTO del nodo. Solo se
+#   declara si algo lo lee: con Graphiti cada tipo con atributos cuesta una
+#   llamada al modelo por entidad.
+# - annotations.skos_scheme en una clase: sus instancias son conceptos de esa
+#   taxonomía (nombre oficial y sinónimos).
+
+classes:
+
+  Entidad:
+    abstract: true
+    description: Cualquier cosa con nombre propio sobre la que hay hechos.
+    slots:
+      - id
+      - nombre
+
+  Persona:
+    is_a: Entidad
+    description: >-
+      Una persona concreta, interna o externa. Nómbrala con nombre y apellidos
+      cuando aparezcan; no uses cargos ("el director") como nombre.
+    slots:
+      - pertenece_a
+      - participa_en
+
+  Organizacion:
+    is_a: Entidad
+    description: >-
+      Empresa, cliente, proveedor, administración o equipo de personas. Un
+      producto o una plataforma no es una organización.
+
+  Documento:
+    is_a: Entidad
+    description: >-
+      Documento, informe, presentación, contrato o especificación citado por su
+      nombre o título.
+    slots:
+      - autor
+
+  Evento:
+    is_a: Entidad
+    description: >-
+      Reunión, llamada, visita o hito con fecha. Nómbralo por su asunto y fecha
+      (p. ej. "Reunión de seguimiento ACME 2026-11-12").
+    slots:
+      - fecha
+
+  Decision:
+    is_a: Entidad
+    description: >-
+      Una decisión tomada por alguien, con lo que decide. Nómbrala por lo que
+      decide (p. ej. "Ampliar el piloto a tres plantas").
+    slots:
+      - decidida_por
+      - decidida_en
+      - afecta_a
+      - sustituye_a
+
+slots:
+
+  # ---- identidad (no se extraen: los pone el sistema) ----
+  id:
+    identifier: true
+    description: Identificador interno de la entidad.
+  nombre:
+    required: true
+    description: Nombre oficial de la entidad, tal como debe aparecer en las respuestas.
+
+  # ---- atributos ----
+  fecha:
+    range: date
+    description: Fecha en que ocurre el evento.
+    annotations:
+      read_by: timeline, what_changed
+
+  # ---- relaciones ----
+  pertenece_a:
+    description: La persona trabaja en o para la organización.
+    domain: Persona
+    range: Organizacion
+    annotations:
+      cardinality: single
+
+  participa_en:
+    description: La persona asiste o interviene en el evento.
+    domain: Persona
+    range: Evento
+    multivalued: true
+    annotations:
+      cardinality: append
+
+  autor:
+    description: Persona que escribe o firma el documento.
+    domain: Documento
+    range: Persona
+    multivalued: true
+    annotations:
+      cardinality: multi
+
+  decidida_por:
+    description: Persona que toma o aprueba la decisión.
+    domain: Decision
+    range: Persona
+    multivalued: true
+    annotations:
+      cardinality: multi
+
+  decidida_en:
+    description: Evento en el que se tomó la decisión.
+    domain: Decision
+    range: Evento
+    annotations:
+      cardinality: single
+
+  afecta_a:
+    description: Entidad a la que afecta la decisión.
+    domain: Decision
+    range: Entidad
+    multivalued: true
+    annotations:
+      cardinality: multi
+
+  sustituye_a:
+    description: La decisión reemplaza explícitamente a otra anterior.
+    domain: Decision
+    range: Decision
+    annotations:
+      cardinality: single

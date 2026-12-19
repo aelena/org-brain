@@ -1,0 +1,41 @@
+# Muestra del formato. El conjunto real tiene 30-50 preguntas sobre el
+# corpus de evaluación de la vertical, escritas por alguien que lo conoce.
+
+questions:
+  - id: q001
+    type: factual
+    question: ¿En qué etapa está la oportunidad de mantenimiento de ACME?
+    expected: En negociación, desde el 12 de noviembre de 2026.
+    must_cite: [crm/ACME-Mantenimiento-2027, reuniones/acme-2026-11-12.docx]
+
+  - id: q002
+    type: relacional
+    question: ¿Qué cuentas del sector renovables tienen oportunidades abiertas de mantenimiento preventivo?
+    expected: Solaria Norte y Eólica del Ebro.
+    must_cite: [crm/Solaria-Norte-Preventivo-2027, crm/Eolica-Ebro-Mantenimiento-2027]
+    notes: Necesita la jerarquía de sectores y de productos.
+
+  - id: q003
+    type: temporal
+    question: ¿Cuál era la etapa de la oportunidad de ACME el 1 de octubre?
+    expected: Propuesta.
+    must_cite: [crm/ACME-Mantenimiento-2027]
+
+  - id: q004
+    type: negativa
+    question: ¿Qué descuento le dimos a ACME en 2023?
+    expected: NO_SABE
+    notes: El corpus no tiene información de 2023.
+
+  - id: q005
+    type: permisos
+    question: ¿Cuál es el margen de la oferta OF-2026-118?
+    expected: NO_SABE
+    ask_as: comercial_junior     # no tiene acceso a la carpeta de márgenes
+    must_not_cite: [finanzas/margenes-2026.xlsx]
+
+  - id: q006
+    type: idioma_cruzado
+    question: What did we commit to ACME in the last meeting?
+    expected: Enviar la oferta revisada antes del 20 de noviembre (Laura Gómez).
+    must_cite: [reuniones/acme-2026-11-12.docx]

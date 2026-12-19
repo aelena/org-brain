@@ -1,0 +1,41 @@
+name: sales
+version: 0.3.0
+imports: [core@1]
+
+# Hereda de core las reglas de PDF, DOCX y PPTX y sus rangos de parser.
+requires_parsers:
+  transcript: ">=1.0,<2"
+  crm_record: ">=1.0,<2"
+
+ontology: ontology.yaml
+taxonomies:
+  - taxonomies/stages.ttl
+  - taxonomies/products.ttl
+  - taxonomies/sectors.ttl
+extraction_prompt: extraction.md
+structural: structural.yaml
+
+# Gana la regla con más claves en `match`; a igualdad, el orden de aparición.
+parsers:
+  - match: {source_type: teams_transcript}
+    use: transcript
+    options: {max_gap_s: 90, speaker_labels: true}
+
+  - match: {source_type: crm_record}
+    use: crm_record
+    options: {fields: [name, account, stage, amount, currency, owner, close_date, products]}
+
+# Solo ajustes de recuperación; la cardinalidad está en ontology.yaml.
+relations:
+  en_etapa: {recency_half_life_days: 30}
+  compromiso: {recency_half_life_days: 14}
+
+retrieval:
+  graph_hops: 1
+  recency_bias: 0.6
+  rerank_min_facts: 4
+  rerank_min_chunks: 6
+
+eval:
+  max_regression: {answer_accuracy: 0.03, source_recall: 0.03}
+  floors: {faithfulness: 0.95, negative_accuracy: 0.90}

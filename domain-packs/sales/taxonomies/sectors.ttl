@@ -1,0 +1,31 @@
+@prefix skos:   <http://www.w3.org/2004/02/skos/core#> .
+@prefix ventax: <https://example.org/brain/sales/tax#> .
+
+# Sectores de actividad de las cuentas (ejemplo, a sustituir por el que use
+# el CRM del cliente; con skos:exactMatch se puede ligar a CNAE o NACE).
+
+ventax:sectores a skos:ConceptScheme ;
+  skos:prefLabel "Sectores"@es, "Industries"@en ;
+  skos:hasTopConcept ventax:energia, ventax:industria, ventax:administracion_publica .
+
+ventax:energia a skos:Concept ;
+  skos:inScheme ventax:sectores ;
+  skos:prefLabel "Energía"@es ;
+  skos:altLabel "Energy"@en, "Utilities"@en ;
+  skos:narrower ventax:renovables .
+
+ventax:renovables a skos:Concept ;
+  skos:inScheme ventax:sectores ;
+  skos:broader ventax:energia ;
+  skos:prefLabel "Renovables"@es ;
+  skos:altLabel "Energías renovables"@es, "Renewables"@en .
+
+ventax:industria a skos:Concept ;
+  skos:inScheme ventax:sectores ;
+  skos:prefLabel "Industria"@es ;
+  skos:altLabel "Manufacturing"@en, "Fabricación"@es .
+
+ventax:administracion_publica a skos:Concept ;
+  skos:inScheme ventax:sectores ;
+  skos:prefLabel "Administración pública"@es ;
+  skos:altLabel "Sector público"@es, "Public sector"@en .

@@ -1,0 +1,19 @@
+# Muestra del formato del conjunto de sondeo del grafo (fase 3): solo
+# preguntas relacionales y temporales, al menos 100 en el conjunto real.
+
+questions:
+  - id: p001
+    type: relacional
+    question: ¿Qué comerciales tienen oportunidades en las que compite Servitec?
+    expected: Laura Gómez y Andrés Martín.
+    hops: 2                      # Persona <- propiedad_de - Oportunidad - compite_con -> Competidor
+
+  - id: p002
+    type: temporal
+    question: ¿Cuántas oportunidades pasaron a Negociación en noviembre de 2026?
+    expected: "4"
+
+  - id: p003
+    type: cambios
+    question: ¿Qué compromisos con clientes se adquirieron desde el 10 de noviembre?
+    expected: Enviar la oferta revisada a ACME antes del 20 de noviembre (Laura Gómez).

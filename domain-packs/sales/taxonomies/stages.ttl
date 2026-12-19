@@ -1,0 +1,52 @@
+@prefix skos:   <http://www.w3.org/2004/02/skos/core#> .
+@prefix ventax: <https://example.org/brain/sales/tax#> .
+
+# Etapas del embudo comercial. Las instancias de la clase Etapa (ontology.yaml)
+# son exactamente estos conceptos. El orden del embudo va en skos:notation.
+
+ventax:etapas a skos:ConceptScheme ;
+  skos:prefLabel "Etapas del embudo"@es, "Sales stages"@en ;
+  skos:hasTopConcept ventax:prospecto, ventax:cualificada, ventax:propuesta,
+                     ventax:negociacion, ventax:ganada, ventax:perdida .
+
+ventax:prospecto a skos:Concept ;
+  skos:inScheme ventax:etapas ;
+  skos:notation "1" ;
+  skos:prefLabel "Prospecto"@es ;
+  skos:altLabel "Lead"@es, "Lead"@en, "Prospect"@en ;
+  skos:definition "Cuenta con posible interés, aún sin necesidad confirmada."@es .
+
+ventax:cualificada a skos:Concept ;
+  skos:inScheme ventax:etapas ;
+  skos:notation "2" ;
+  skos:prefLabel "Cualificada"@es ;
+  skos:altLabel "Oportunidad cualificada"@es, "Qualified"@en ;
+  skos:definition "Necesidad, presupuesto y decisor identificados."@es .
+
+ventax:propuesta a skos:Concept ;
+  skos:inScheme ventax:etapas ;
+  skos:notation "3" ;
+  skos:prefLabel "Propuesta"@es ;
+  skos:altLabel "Oferta enviada"@es, "Proposal"@en ;
+  skos:definition "Se ha enviado una oferta económica."@es .
+
+ventax:negociacion a skos:Concept ;
+  skos:inScheme ventax:etapas ;
+  skos:notation "4" ;
+  skos:prefLabel "Negociación"@es ;
+  skos:altLabel "En negociación"@es, "Negotiation"@en ;
+  skos:definition "Se discuten precio, alcance o condiciones de la oferta."@es .
+
+ventax:ganada a skos:Concept ;
+  skos:inScheme ventax:etapas ;
+  skos:notation "5" ;
+  skos:prefLabel "Ganada"@es ;
+  skos:altLabel "Cerrada ganada"@es, "Closed won"@en, "Won"@en ;
+  skos:definition "La cuenta acepta la oferta."@es .
+
+ventax:perdida a skos:Concept ;
+  skos:inScheme ventax:etapas ;
+  skos:notation "6" ;
+  skos:prefLabel "Perdida"@es ;
+  skos:altLabel "Cerrada perdida"@es, "Closed lost"@en, "Lost"@en ;
+  skos:definition "La cuenta rechaza la oferta o abandona la compra."@es .

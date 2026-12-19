@@ -1,0 +1,215 @@
+id: https://example.org/brain/sales
+name: sales
+title: Ontología de ventas
+description: >-
+  Extensión de core para equipos comerciales: cuentas, oportunidades y su
+  embudo, ofertas, contratos, productos y competencia.
+version: 0.3.0
+license: Apache-2.0
+prefixes:
+  linkml: https://w3id.org/linkml/
+  cbcore: https://example.org/brain/core/
+  cbsales: https://example.org/brain/sales/
+  ventax: https://example.org/brain/sales/tax#
+default_prefix: cbsales
+default_range: string
+imports:
+  - linkml:types
+  - ../core/ontology
+
+classes:
+
+  Cuenta:
+    is_a: Organizacion
+    description: >-
+      Empresa cliente o posible cliente. Nómbrala por su nombre comercial, sin
+      forma jurídica (p. ej. "ACME", no "ACME Industrial S.A.").
+    slots:
+      - en_sector
+
+  Competidor:
+    is_a: Organizacion
+    description: Empresa que compite por la misma venta.
+
+  Oportunidad:
+    is_a: Entidad
+    description: >-
+      Posible venta a una cuenta. Nómbrala por cuenta y producto
+      (p. ej. "ACME - Mantenimiento 2027").
+    slots:
+      - de_cuenta
+      - en_etapa
+      - propiedad_de
+      - tiene_contacto
+      - interesada_en
+      - compite_con
+      - compromiso
+
+  Etapa:
+    is_a: Entidad
+    description: >-
+      Etapa del embudo comercial. Usa solo las etapas de la taxonomía
+      "Etapas del embudo", por su nombre oficial.
+    annotations:
+      skos_scheme: ventax:etapas
+
+  Producto:
+    is_a: Entidad
+    description: >-
+      Producto o servicio que se vende. Usa el nombre oficial de la taxonomía
+      de productos.
+    annotations:
+      skos_scheme: ventax:productos
+
+  Sector:
+    is_a: Entidad
+    description: Sector de actividad de una cuenta, según la taxonomía de sectores.
+    annotations:
+      skos_scheme: ventax:sectores
+
+  Oferta:
+    is_a: Documento
+    description: >-
+      Propuesta económica enviada a una cuenta para una oportunidad. Nómbrala
+      por su referencia si la tiene (p. ej. "Oferta OF-2026-118").
+    slots:
+      - para_oportunidad
+      - importe
+      - moneda
+
+  Contrato:
+    is_a: Documento
+    description: >-
+      Contrato firmado con una cuenta. Nómbralo por su referencia si la tiene.
+    slots:
+      - firmado_con
+      - cubre
+      - fecha_fin
+
+  Reunion:
+    is_a: Evento
+    description: >-
+      Reunión, llamada o visita comercial. Nómbrala por cuenta y fecha
+      (p. ej. "Reunión ACME 2026-11-12").
+    slots:
+      - trata_sobre
+
+slots:
+
+  # ---- atributos (solo los que lee alguien) ----
+  importe:
+    range: decimal
+    description: Importe total de la oferta, sin impuestos.
+    annotations:
+      read_by: agente (preguntas de importes y previsión)
+  moneda:
+    range: Moneda
+    description: Moneda del importe.
+    annotations:
+      read_by: agente
+  fecha_fin:
+    range: date
+    description: Fecha en que vence el contrato.
+    annotations:
+      read_by: agente (renovaciones)
+
+  # ---- relaciones ----
+  en_sector:
+    description: Sector de actividad principal de la cuenta.
+    domain: Cuenta
+    range: Sector
+    annotations:
+      cardinality: single
+
+  de_cuenta:
+    description: Cuenta a la que se quiere vender.
+    domain: Oportunidad
+    range: Cuenta
+    annotations:
+      cardinality: single
+
+  en_etapa:
+    description: Etapa en la que está ahora la oportunidad.
+    domain: Oportunidad
+    range: Etapa
+    annotations:
+      cardinality: single
+
+  propiedad_de:
+    description: Comercial responsable de la oportunidad.
+    domain: Oportunidad
+    range: Persona
+    annotations:
+      cardinality: single
+
+  tiene_contacto:
+    description: Persona de la cuenta que interviene en la oportunidad.
+    domain: Oportunidad
+    range: Persona
+    multivalued: true
+    annotations:
+      cardinality: multi
+
+  interesada_en:
+    description: Producto o servicio que se ofrece en la oportunidad.
+    domain: Oportunidad
+    range: Producto
+    multivalued: true
+    annotations:
+      cardinality: multi
+
+  compite_con:
+    description: Competidor que también opta a esta venta.
+    domain: Oportunidad
+    range: Competidor
+    multivalued: true
+    annotations:
+      cardinality: multi
+
+  compromiso:
+    description: >-
+      Una persona asume un compromiso sobre la oportunidad; el texto del hecho
+      dice cuál y para cuándo (enviar la oferta, llamar el lunes...).
+    domain: Oportunidad
+    range: Persona
+    multivalued: true
+    annotations:
+      cardinality: append
+
+  para_oportunidad:
+    description: Oportunidad a la que responde la oferta.
+    domain: Oferta
+    range: Oportunidad
+    annotations:
+      cardinality: single
+
+  firmado_con:
+    description: Cuenta que firma el contrato.
+    domain: Contrato
+    range: Cuenta
+    annotations:
+      cardinality: single
+
+  cubre:
+    description: Producto o servicio incluido en el contrato.
+    domain: Contrato
+    range: Producto
+    multivalued: true
+    annotations:
+      cardinality: multi
+
+  trata_sobre:
+    description: Oportunidad de la que se habla en la reunión.
+    domain: Reunion
+    range: Oportunidad
+    multivalued: true
+    annotations:
+      cardinality: multi
+
+enums:
+  Moneda:
+    description: Moneda de un importe, por su código ISO 4217.
+    permissible_values:
+      EUR: {description: Euro}
+      USD: {description: Dólar estadounidense}
+      GBP: {description: Libra esterlina}

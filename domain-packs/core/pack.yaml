@@ -1,0 +1,42 @@
+name: core
+version: 1.0.0
+
+requires_parsers:
+  docling: ">=1.2,<2"
+  azure_doc_intel: ">=1.0,<2"
+
+ontology: ontology.yaml
+taxonomies: []
+extraction_prompt: extraction.md
+structural: structural.yaml
+
+# Reglas por defecto para documentos de oficina; las verticales las amplían.
+parsers:
+  - match: {mime_type: application/pdf}
+    use: docling
+    options: {ocr: false}
+    fallback: azure_doc_intel
+    fallback_options: {model: prebuilt-layout}
+    fallback_when: {on_error: true, empty: true, min_chars_per_page: 200}
+
+  - match: {mime_type: application/vnd.openxmlformats-officedocument.wordprocessingml.document}
+    use: docling
+
+  - match: {mime_type: application/vnd.openxmlformats-officedocument.presentationml.presentation}
+    use: docling
+
+retrieval:
+  lexical_weight: 1.0
+  vector_weight: 1.0
+  graph_hops: 1
+  taxonomy_expansion: true
+  recency_bias: 0.0
+  rerank_min_facts: 3
+  rerank_min_chunks: 5
+
+eval:
+  questions: eval/questions.yaml
+  probe: eval/probe.yaml
+  extraction: eval/extraction
+  max_regression: {answer_accuracy: 0.03, source_recall: 0.03}
+  floors: {faithfulness: 0.95}

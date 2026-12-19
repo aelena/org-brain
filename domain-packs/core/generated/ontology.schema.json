@@ -1,0 +1,201 @@
+{
+    "$defs": {
+        "Decision": {
+            "additionalProperties": false,
+            "description": "Una decisi\u00f3n tomada por alguien, con lo que decide. N\u00f3mbrala por lo que decide (p. ej. \"Ampliar el piloto a tres plantas\").",
+            "properties": {
+                "afecta_a": {
+                    "description": "Entidad a la que afecta la decisi\u00f3n.",
+                    "items": {
+                        "type": "string"
+                    },
+                    "type": [
+                        "array",
+                        "null"
+                    ]
+                },
+                "decidida_en": {
+                    "description": "Evento en el que se tom\u00f3 la decisi\u00f3n.",
+                    "type": [
+                        "string",
+                        "null"
+                    ]
+                },
+                "decidida_por": {
+                    "description": "Persona que toma o aprueba la decisi\u00f3n.",
+                    "items": {
+                        "type": "string"
+                    },
+                    "type": [
+                        "array",
+                        "null"
+                    ]
+                },
+                "id": {
+                    "description": "Identificador interno de la entidad.",
+                    "type": "string"
+                },
+                "nombre": {
+                    "description": "Nombre oficial de la entidad, tal como debe aparecer en las respuestas.",
+                    "type": "string"
+                },
+                "sustituye_a": {
+                    "description": "La decisi\u00f3n reemplaza expl\u00edcitamente a otra anterior.",
+                    "type": [
+                        "string",
+                        "null"
+                    ]
+                }
+            },
+            "required": [
+                "id",
+                "nombre"
+            ],
+            "title": "Decision",
+            "type": "object"
+        },
+        "Documento": {
+            "additionalProperties": false,
+            "description": "Documento, informe, presentaci\u00f3n, contrato o especificaci\u00f3n citado por su nombre o t\u00edtulo.",
+            "properties": {
+                "autor": {
+                    "description": "Persona que escribe o firma el documento.",
+                    "items": {
+                        "type": "string"
+                    },
+                    "type": [
+                        "array",
+                        "null"
+                    ]
+                },
+                "id": {
+                    "description": "Identificador interno de la entidad.",
+                    "type": "string"
+                },
+                "nombre": {
+                    "description": "Nombre oficial de la entidad, tal como debe aparecer en las respuestas.",
+                    "type": "string"
+                }
+            },
+            "required": [
+                "id",
+                "nombre"
+            ],
+            "title": "Documento",
+            "type": "object"
+        },
+        "Entidad": {
+            "additionalProperties": false,
+            "description": "Cualquier cosa con nombre propio sobre la que hay hechos.",
+            "properties": {
+                "id": {
+                    "description": "Identificador interno de la entidad.",
+                    "type": "string"
+                },
+                "nombre": {
+                    "description": "Nombre oficial de la entidad, tal como debe aparecer en las respuestas.",
+                    "type": "string"
+                }
+            },
+            "required": [
+                "id",
+                "nombre"
+            ],
+            "title": "Entidad",
+            "type": "object"
+        },
+        "Evento": {
+            "additionalProperties": false,
+            "description": "Reuni\u00f3n, llamada, visita o hito con fecha. N\u00f3mbralo por su asunto y fecha (p. ej. \"Reuni\u00f3n de seguimiento ACME 2026-11-12\").",
+            "properties": {
+                "fecha": {
+                    "description": "Fecha en que ocurre el evento.",
+                    "format": "date",
+                    "type": [
+                        "string",
+                        "null"
+                    ]
+                },
+                "id": {
+                    "description": "Identificador interno de la entidad.",
+                    "type": "string"
+                },
+                "nombre": {
+                    "description": "Nombre oficial de la entidad, tal como debe aparecer en las respuestas.",
+                    "type": "string"
+                }
+            },
+            "required": [
+                "id",
+                "nombre"
+            ],
+            "title": "Evento",
+            "type": "object"
+        },
+        "Organizacion": {
+            "additionalProperties": false,
+            "description": "Empresa, cliente, proveedor, administraci\u00f3n o equipo de personas. Un producto o una plataforma no es una organizaci\u00f3n.",
+            "properties": {
+                "id": {
+                    "description": "Identificador interno de la entidad.",
+                    "type": "string"
+                },
+                "nombre": {
+                    "description": "Nombre oficial de la entidad, tal como debe aparecer en las respuestas.",
+                    "type": "string"
+                }
+            },
+            "required": [
+                "id",
+                "nombre"
+            ],
+            "title": "Organizacion",
+            "type": "object"
+        },
+        "Persona": {
+            "additionalProperties": false,
+            "description": "Una persona concreta, interna o externa. N\u00f3mbrala con nombre y apellidos cuando aparezcan; no uses cargos (\"el director\") como nombre.",
+            "properties": {
+                "id": {
+                    "description": "Identificador interno de la entidad.",
+                    "type": "string"
+                },
+                "nombre": {
+                    "description": "Nombre oficial de la entidad, tal como debe aparecer en las respuestas.",
+                    "type": "string"
+                },
+                "participa_en": {
+                    "description": "La persona asiste o interviene en el evento.",
+                    "items": {
+                        "type": "string"
+                    },
+                    "type": [
+                        "array",
+                        "null"
+                    ]
+                },
+                "pertenece_a": {
+                    "description": "La persona trabaja en o para la organizaci\u00f3n.",
+                    "type": [
+                        "string",
+                        "null"
+                    ]
+                }
+            },
+            "required": [
+                "id",
+                "nombre"
+            ],
+            "title": "Persona",
+            "type": "object"
+        }
+    },
+    "$id": "https://example.org/brain/core",
+    "$schema": "https://json-schema.org/draft/2019-09/schema",
+    "additionalProperties": true,
+    "metamodel_version": "1.12.0",
+    "title": "core",
+    "type": "object",
+    "version": "1.0.0"
+}
+

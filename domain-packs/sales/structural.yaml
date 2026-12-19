@@ -1,0 +1,27 @@
+# Un registro del CRM ya dice cuenta, etapa, responsable e importe: el modelo
+# no tiene que adivinarlos. Se añaden a las reglas heredadas de core.
+
+rules:
+  - source_type: crm_record
+    subject: {type: Oportunidad, name: "{name}"}
+    facts:
+      - relation: de_cuenta
+        object: {type: Cuenta, name: "{account}"}
+      - relation: en_etapa
+        object: {type: Etapa, concept_from: "{stage}"}      # se resuelve contra ventax:etapas
+      - relation: propiedad_de
+        object: {type: Persona, name: "{owner}"}
+      - relation: interesada_en
+        each: products
+        object: {type: Producto, concept_from: "{product}"}   # contra ventax:productos
+    attributes: {}                    # Oportunidad no declara atributos
+    valid_from: "{stage_changed_at}"  # la etapa vale desde que cambió en el CRM
+
+  - source_type: crm_quote
+    subject: {type: Oferta, name: "Oferta {reference}"}
+    facts:
+      - relation: para_oportunidad
+        object: {type: Oportunidad, name: "{opportunity_name}"}
+    attributes:
+      importe: "{amount}"
+      moneda: "{currency}"

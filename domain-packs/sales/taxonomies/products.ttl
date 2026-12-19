@@ -1,0 +1,37 @@
+@prefix skos:   <http://www.w3.org/2004/02/skos/core#> .
+@prefix ventax: <https://example.org/brain/sales/tax#> .
+
+# Catálogo de productos y servicios (ejemplo). La jerarquía permite que una
+# pregunta por "mantenimiento" incluya el preventivo y el correctivo.
+
+ventax:productos a skos:ConceptScheme ;
+  skos:prefLabel "Productos y servicios"@es, "Products and services"@en ;
+  skos:hasTopConcept ventax:mantenimiento, ventax:monitorizacion, ventax:consultoria .
+
+ventax:mantenimiento a skos:Concept ;
+  skos:inScheme ventax:productos ;
+  skos:prefLabel "Mantenimiento"@es ;
+  skos:altLabel "Maintenance"@en, "O&M"@es, "O&M"@en ;
+  skos:narrower ventax:mantenimiento_preventivo, ventax:mantenimiento_correctivo .
+
+ventax:mantenimiento_preventivo a skos:Concept ;
+  skos:inScheme ventax:productos ;
+  skos:broader ventax:mantenimiento ;
+  skos:prefLabel "Mantenimiento preventivo"@es ;
+  skos:altLabel "Preventivo"@es, "Preventive maintenance"@en .
+
+ventax:mantenimiento_correctivo a skos:Concept ;
+  skos:inScheme ventax:productos ;
+  skos:broader ventax:mantenimiento ;
+  skos:prefLabel "Mantenimiento correctivo"@es ;
+  skos:altLabel "Correctivo"@es, "Corrective maintenance"@en .
+
+ventax:monitorizacion a skos:Concept ;
+  skos:inScheme ventax:productos ;
+  skos:prefLabel "Monitorización"@es ;
+  skos:altLabel "Monitorizacion"@es, "Monitoring"@en, "SCADA"@es .
+
+ventax:consultoria a skos:Concept ;
+  skos:inScheme ventax:productos ;
+  skos:prefLabel "Consultoría"@es ;
+  skos:altLabel "Consulting"@en, "Asesoría"@es .
