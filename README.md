@@ -1,1 +1,290 @@
-# Company Brain
+# org-brain
+
+<!-- badges-start -->
+[![CI](https://img.shields.io/github/actions/workflow/status/aelena/org-brain/ci.yml?branch=main&style=flat&logo=githubactions&logoColor=white&label=CI)](https://github.com/aelena/org-brain/actions/workflows/ci.yml)
+[![Python](https://img.shields.io/badge/python-3.12%20%7C%203.13-3776AB?style=flat&logo=python&logoColor=white)](pyproject.toml)
+[![Ruff](https://img.shields.io/badge/linter-ruff-D7FF64?style=flat&logo=ruff)](https://docs.astral.sh/ruff/)
+[![mypy](https://img.shields.io/badge/types-mypy%20strict-2A6DB2?style=flat)](https://mypy-lang.org/)
+[![License](https://img.shields.io/badge/license-Apache--2.0-blue?style=flat)](LICENSE)
+[![Status](https://img.shields.io/badge/status-pre--alpha-orange?style=flat)](docs/architecture.md#roadmap)
+[![Contributor Covenant](https://img.shields.io/badge/Contributor%20Covenant-2.1-4baaaa?style=flat)](CODE_OF_CONDUCT.md)
+<!-- badges-end -->
+
+> A company brain whose vertical is a plug-in: LinkML ontologies, SKOS
+> taxonomies and independently versioned parsers, behind evaluation gates.
+
+**org-brain** (the Python distribution is `company-brain`) connects an
+organisation's sources (documents, mail, chats, repositories, CRM), turns them
+into episodes, chunks and a bitemporal knowledge graph, and answers questions
+with citations through an agent.
+
+What sets it apart is where the domain lives. Everything a vertical needs
+(sales, insurance, tech, operations) ships as a **domain pack** of plain data:
+an ontology in [LinkML](https://linkml.io/), taxonomies in
+[SKOS](https://www.w3.org/2004/02/skos/), extraction instructions, rules that
+write the facts a source already knows, parser selection, a retrieval profile
+and an evaluation set. Parsers are **separate distributions** with their own
+versions and release cycle, behind a stable contract. Changing vertical never
+means touching the core.
+
+> [!IMPORTANT]
+> Pre-alpha. Phase 0 of the [roadmap](docs/architecture.md#roadmap) is mostly
+> built: the domain pack format with its validation and compilation, the parser
+> SDK, a reference parser and the parser registry. Ingestion, storage, retrieval
+> and the agent are designed but not written yet. Nothing is published to PyPI.
+
+## Contents
+
+- [What works today](#what-works-today)
+- [Concepts](#concepts)
+- [Quick start](#quick-start)
+- [A domain pack](#a-domain-pack)
+- [A parser](#a-parser)
+- [Repository layout](#repository-layout)
+- [Development](#development)
+- [Roadmap](#roadmap)
+- [Contributing](#contributing)
+- [Security](#security)
+- [License](#license)
+- [Acknowledgements](#acknowledgements)
+
+## What works today
+
+| Piece | State |
+|---|---|
+| Domain pack model (`pack.yaml`), unknown fields rejected | built |
+| Pack inheritance through `imports: [core@1]` | built |
+| LinkML ontology loading: classes, attributes, relations with cardinality | built |
+| SKOS taxonomies: labels and synonyms across languages, hierarchy | built |
+| Structural rules (`structural.yaml`): validated against the ontology, applied to items | built |
+| `brain-parser-sdk`: contract 1, contract checks, golden files, the semver rule | built |
+| `brain-parser-markdown`: reference parser with golden files | built |
+| Parser registry with an allowlist checked before loading | built |
+| `compile_pack`, `ParserSelector`, fallback on error, empty or thin output | built |
+| `brain` CLI; CI with lint, types, tests, pack checks and secret scanning | built |
+| `brain-parser-docling`, package index, database migrations | next |
+| Connectors, episodes, chunks, Postgres, retrieval, agent, temporal graph | designed |
+
+## Concepts
+
+- **Episode**: one section of a source document, with a deterministic id and a
+  content hash. Episodes are the primary record; chunks, the lexical index and
+  the graph are derived from them and can be rebuilt.
+- **Domain pack**: the data that defines a vertical. Packs inherit from each
+  other (`sales` imports `core@1`) and each brain pins one as `pack@version`.
+- **Relation cardinality**: every relation in the ontology is `single` (a new
+  fact closes the previous one), `multi` (facts coexist) or `append` (facts
+  accumulate). It decides how the temporal graph closes facts.
+- **Structural facts**: what a source knows for certain (a CRM record's
+  account, stage and owner; a document's author) is written by rules, never
+  guessed by a model.
+- **Parser package**: a Python distribution that exposes a `ParserSpec`
+  through the `company_brain.parsers` entry point. Its version has a fixed
+  meaning: a changed section key is a major version and a new `section_scheme`.
+
+The full design, with the reason for each decision, is in
+[docs/architecture.md](docs/architecture.md).
+
+## Quick start
+
+Requires Python 3.12+ and [uv](https://docs.astral.sh/uv/).
+
+```bash
+git clone https://github.com/aelena/org-brain.git
+cd org-brain
+uv sync --all-packages
+```
+
+Check every domain pack. This is what CI runs, and it needs no parsers:
+
+```console
+$ uv run brain packs check
+ok   core@1.0.0: 6 classes, 7 relations, 0 SKOS schemes, 0 triples
+ok   sales@0.3.0: 15 classes, 19 relations, 3 SKOS schemes, 119 triples
+2 of 2 packs pass
+```
+
+See which parsers are installed and allowed:
+
+```console
+$ uv run brain parsers list
+markdown             brain-parser-markdown 1.0.0  allowed
+  markdown: section_scheme 1, needs nothing
+```
+
+Compile a pack against them. The example `sales` pack needs parsers that are
+not written yet, and compilation says so:
+
+```console
+$ uv run brain packs compile sales
+sales@0.3.0 does not compile
+  - requires parser docling >=1.2,<2; none is installed and allowed
+  - requires parser azure_doc_intel >=1.0,<2; none is installed and allowed
+  - requires parser transcript >=1.0,<2; none is installed and allowed
+  - requires parser crm_record >=1.0,<2; none is installed and allowed
+```
+
+Print the parser contract as JSON Schema, for a parser written in another
+language or run out of process:
+
+```bash
+uv run brain parsers schema
+```
+
+Apply the structural rules of a pack to an item, from Python:
+
+```python
+from pathlib import Path
+
+from brain_parser_sdk import RawItem
+from company_brain.packs.check import check_pack
+from company_brain.packs.loader import PackRepository
+from company_brain.packs.structural import apply_structural
+
+resolved = PackRepository(Path("domain-packs")).resolve("sales@0")
+report = check_pack(resolved)
+
+record = RawItem(
+    source_type="crm_record", mime_type="application/json", name="opp.json", content=b"",
+    metadata={"name": "ACME - Maintenance 2027", "account": "ACME", "stage": "Negotiation",
+              "owner": "Ana Ruiz", "products": ["Preventive maintenance"],
+              "stage_changed_at": "2026-11-12"},
+)
+result = apply_structural(resolved.structural, record, report.ontology, report.taxonomy)
+for fact in result.facts:
+    print(fact.subject.name, "|", fact.relation, "|", fact.object.name)
+```
+
+```text
+ACME - Maintenance 2027 | de_cuenta | ACME
+ACME - Maintenance 2027 | en_etapa | Negociación
+ACME - Maintenance 2027 | propiedad_de | Ana Ruiz
+ACME - Maintenance 2027 | interesada_en | Mantenimiento preventivo
+```
+
+"Negotiation" and "Preventive maintenance" are English synonyms in the SKOS
+taxonomies, so the facts use the official concepts.
+
+## A domain pack
+
+```
+domain-packs/sales/
+  pack.yaml            # imports, required parsers, parser rules, retrieval profile, eval gates
+  ontology.yaml        # LinkML: classes, attributes, relations with cardinality
+  taxonomies/*.ttl     # SKOS: stages, products, sectors, with Spanish and English labels
+  extraction.md        # instructions for the extraction model
+  structural.yaml      # facts written by code from source metadata
+  eval/                # questions, graph probe, annotated extraction
+  generated/           # Mermaid, Pydantic and JSON Schema generated by LinkML
+```
+
+A relation in the ontology:
+
+```yaml
+en_etapa:
+  description: Etapa en la que está ahora la oportunidad.
+  domain: Oportunidad
+  range: Etapa
+  annotations:
+    cardinality: single      # a new stage closes the previous one
+```
+
+A structural rule:
+
+```yaml
+rules:
+  - source_type: crm_record
+    subject: {type: Oportunidad, name: "{name}"}
+    facts:
+      - relation: en_etapa
+        object: {type: Etapa, concept_from: "{stage}"}   # resolved against the SKOS scheme
+      - relation: interesada_en
+        each: products
+        as: product
+        object: {type: Producto, concept_from: "{product}"}
+    valid_from: "{stage_changed_at}"
+```
+
+The example packs are written in Spanish, the language of their imagined
+users; their labels carry English synonyms so that cross-language questions
+resolve.
+
+## A parser
+
+```toml
+# packages/brain-parser-markdown/pyproject.toml
+[project.entry-points."company_brain.parsers"]
+markdown = "brain_parser_markdown:SPEC"
+```
+
+```python
+from brain_parser_sdk import ParserSpec
+
+SPEC = ParserSpec(name="markdown", section_scheme=1, needs=(), factory=make_parser)
+```
+
+Its tests run the SDK's contract checks and compare the output with golden
+files; the version-bump check rejects a release that changes section keys
+without a major version. A deployment loads only the distributions listed in
+[`config/parsers/allowed.yaml`](config/parsers/allowed.yaml).
+
+## Repository layout
+
+```
+src/company_brain/                core: packs, parser registry, CLI
+packages/brain-parser-sdk/        the parser contract (its major version is the contract)
+packages/brain-parser-markdown/   reference parser
+domain-packs/                     core and sales example packs
+config/parsers/allowed.yaml       parser distributions this deployment may load
+docs/architecture.md              design, roadmap and decisions
+tests/                            core tests
+```
+
+## Development
+
+```bash
+uv sync --all-packages
+uv run ruff check . && uv run ruff format --check .
+uv run mypy
+uv run pytest --cov
+uv run brain packs check
+```
+
+Regenerate a parser's golden files on purpose with
+`UPDATE_GOLDENS=1 uv run pytest packages/<parser>`, then bump its version as
+its changelog explains. Regenerate a pack's LinkML outputs with
+`uvx --from linkml gen-erdiagram`, `gen-pydantic` and `gen-json-schema`.
+
+## Roadmap
+
+| Phase | Delivers |
+|---|---|
+| 0 | Repo, CI, domain pack format and validation, parser SDK and first parsers, registry and allowlist (**in progress**) |
+| 1 | Ingestion of manual uploads and SharePoint into episodes and chunks; general evaluation set |
+| 2 | Hybrid retrieval (lexical + vector + RRF + rerank), chunk context, agent with citations: the measured baseline |
+| 3 | Graph probe against that baseline, with at least 100 relational and temporal questions |
+| 4–8 | Taxonomy in retrieval, full temporal graph, entity resolution, per-document permissions, a second vertical |
+
+Details and exit criteria: [docs/architecture.md](docs/architecture.md#roadmap).
+
+## Contributing
+
+Contributions are welcome: read [CONTRIBUTING.md](CONTRIBUTING.md) first. This
+project follows the [Contributor Covenant](CODE_OF_CONDUCT.md).
+
+## Security
+
+Report vulnerabilities privately as described in [SECURITY.md](SECURITY.md).
+Never open a public issue for one.
+
+## License
+
+[Apache License 2.0](LICENSE). The example domain packs are under the same
+license.
+
+## Acknowledgements
+
+Built on [LinkML](https://linkml.io/), [rdflib](https://rdflib.readthedocs.io/),
+[Pydantic](https://docs.pydantic.dev/) and [packaging](https://packaging.pypa.io/).
+The graph design draws on [Graphiti](https://github.com/getzep/graphiti), and
+document parsing will use [Docling](https://github.com/docling-project/docling).

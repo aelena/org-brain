@@ -1,0 +1,6 @@
+{
+  "project_id": "3eb447d5-6597-42a1-abb1-692b4ff5f6d1",
+  "name": "company-brain",
+  "api": "http://localhost:7028",
+  "specs": "specs.md"
+}
