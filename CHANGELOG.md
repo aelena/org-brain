@@ -18,6 +18,9 @@ under `packages/` keeps its own changelog. The format follows
   or thin output.
 - `brain` CLI: `packs check`, `packs compile`, `parsers list`, `parsers schema`.
 - Architecture document (`docs/architecture.md`).
+- `brain status [BRAIN] [--json]`: items (and those waiting for ingestion),
+  episodes by state, chunks and jobs per brain, with the oldest queued job and
+  the latest failures (`company_brain.status`).
 - Postgres schema for phase 1 (`company_brain.db`): brains, sources, source
   items, episodes, chunks with a full-text `tsvector`, and a job queue; first
   Alembic migration; `brain db upgrade` and `brain db current`;

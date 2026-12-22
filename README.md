@@ -69,6 +69,7 @@ means touching the core.
 | Episode builder: keep, supersede, remove, duplicates across documents | built |
 | Chunker with full-text index in the brain's language | built |
 | Upload connector, local blob store, job queue in Postgres, worker: `brain upload`, `brain worker` | built |
+| `brain status`: items, episodes, chunks and jobs per brain | built |
 | Sales evaluation set (44 questions, synthetic corpus) and `brain eval check` / `brain eval run` with a lexical baseline | built |
 | SharePoint connector | next |
 | Retrieval, agent, more connectors, temporal graph | designed |
@@ -186,6 +187,21 @@ $ uv run brain upload add br_notes_demo src_notes_demo_upload examples/proposal.
 queued         proposal.md (job 2)
 $ uv run brain worker
 done   job 2: item_id it_98b8..., action ingested, parser markdown 1.0.0, created 1, kept 3, superseded 1, chunked 1
+```
+
+`brain status` counts what each brain holds and what the queue is doing
+(`--json` for scripts):
+
+```console
+$ uv run brain status br_notes_demo
+br_notes_demo  Notes demo  notes@0.1.1  [active]
+  sources   1
+  items     1 active
+  episodes  4 active, 1 superseded
+  chunks    4
+  jobs      2 done
+
+jobs: 2 done
 ```
 
 Uploading identical bytes again says `unchanged` and queues nothing;

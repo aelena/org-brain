@@ -11,6 +11,7 @@ brain config apply [ROOT] [--packs DIR] [--apply]
 brain upload add BRAIN SOURCE FILE...      store files and queue their ingestion
 brain upload remove BRAIN SOURCE NAME...   take documents out of a brain
 brain worker [--max-jobs N] [--forever]    run queued jobs (stops when the queue is empty)
+brain status [BRAIN] [--json] [--errors N] items, episodes, chunks and jobs per brain
 brain eval check [PACK...]                 evaluation sets agree with their corpus
 brain eval run PACK [--ingest-with PACK] [-k N] [--json FILE]
                                            ingest the corpus and measure retrieval
@@ -43,6 +44,7 @@ from company_brain.parsers.registry import discover_parsers, load_allowed
 
 if TYPE_CHECKING:
     from company_brain.evals.run import EvalReport
+    from company_brain.status import Status
 
 DEFAULT_ROOT = Path("domain-packs")
 DEFAULT_ALLOWED = Path("config/parsers/allowed.yaml")
@@ -240,6 +242,61 @@ def _worker(args: argparse.Namespace) -> int:
         return 1 if failed else 0
 
     return asyncio.run(run(), loop_factory=loop_factory())
+
+
+def _status(args: argparse.Namespace) -> int:
+    from company_brain.db import create_engine, loop_factory
+    from company_brain.status import collect_status
+
+    try:
+        engine = create_engine()
+    except ConfigError as exc:
+        print(exc, file=sys.stderr)
+        return 1
+
+    async def run() -> int:
+        try:
+            async with engine.connect() as conn:
+                status = await collect_status(conn, args.brain, errors=args.errors)
+        finally:
+            await engine.dispose()
+        if args.brain and not status.brains:
+            print(f"no brain {args.brain}", file=sys.stderr)
+            return 1
+        if args.json:
+            print(json.dumps(status.to_json(), indent=2, ensure_ascii=False))
+            return 0
+        _print_status(status)
+        return 0
+
+    return asyncio.run(run(), loop_factory=loop_factory())
+
+
+def _print_status(status: Status) -> None:
+    def counts(values: dict[str, int]) -> str:
+        return ", ".join(f"{v} {k}" for k, v in values.items() if v) or "none"
+
+    if not status.brains:
+        print("no brains (brain config apply --apply)")
+    for b in status.brains:
+        print(f"{b.id}  {b.name}  {b.pack_ref}  [{b.state}]")
+        print(f"  sources   {b.sources}")
+        print(f"  items     {counts(b.items)}")
+        print(f"  episodes  {counts(b.episodes)}")
+        pending = f" ({b.chunks_pending} episodes waiting)" if b.chunks_pending else ""
+        print(f"  chunks    {b.chunks}{pending}")
+        print(f"  jobs      {counts(b.jobs)}")
+    oldest = (
+        f", oldest queued since {status.oldest_queued_at:%Y-%m-%d %H:%M:%S %Z}"
+        if status.oldest_queued_at
+        else ""
+    )
+    print(f"\njobs: {counts(status.jobs)}{oldest}")
+    if status.recent_errors:
+        print("recent errors:")
+        for e in status.recent_errors:
+            first = e.error.splitlines()[0][:120] if e.error else ""
+            print(f"  job {e.id} {e.kind} {e.brain_id or '-'} after {e.attempts} attempts: {first}")
 
 
 def _eval_check(args: argparse.Namespace) -> int:
@@ -464,6 +521,12 @@ def build_parser() -> argparse.ArgumentParser:
     wk.add_argument("--packs", type=Path, default=DEFAULT_ROOT, help="domain packs directory")
     wk.add_argument("--allowed", type=Path, default=DEFAULT_ALLOWED)
     wk.set_defaults(func=_worker)
+
+    st = groups.add_parser("status", help="items, episodes, chunks and jobs per brain (BRAIN_DATABASE_URL)")
+    st.add_argument("brain", nargs="?", help="only this brain")
+    st.add_argument("--json", action="store_true", help="print the counts as JSON")
+    st.add_argument("--errors", type=int, default=5, metavar="N", help="failed jobs to list (default 5)")
+    st.set_defaults(func=_status)
 
     ev = groups.add_parser("eval", help="evaluation sets of the domain packs").add_subparsers(
         dest="command", required=True
