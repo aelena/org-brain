@@ -48,6 +48,7 @@ FTS_CONFIGS = frozenset(
 
 SOURCE_TYPES: dict[str, frozenset[str]] = {
     "upload": frozenset(),
+    "folder": frozenset({"path", "recursive", "exclude"}),
 }
 """Source types with a connector, and the ``target`` keys each one accepts.
 
@@ -97,6 +98,17 @@ class SourceFilters(_Strict):
         return tuple(sorted(set(value)))
 
 
+def _check_folder_target(target: dict[str, Any]) -> None:
+    path = target.get("path")
+    if not isinstance(path, str) or not path.strip():
+        raise ValueError("a folder source needs target.path, the directory to read")
+    if not isinstance(target.get("recursive", True), bool):
+        raise ValueError("target.recursive is true or false")
+    exclude = target.get("exclude", [])
+    if not isinstance(exclude, list) or not all(isinstance(p, str) and p for p in exclude):
+        raise ValueError("target.exclude is a list of glob patterns, like archive/*")
+
+
 class SourceConfig(_Strict):
     id: str = Field(pattern=_SOURCE_ID)
     name: str = Field(min_length=1, max_length=200)
@@ -112,6 +124,8 @@ class SourceConfig(_Strict):
         unknown = sorted(set(self.target) - SOURCE_TYPES[self.type])
         if unknown:
             raise ValueError(f"target keys {unknown} are not used by {self.type} sources")
+        if self.type == "folder":
+            _check_folder_target(self.target)
         return self
 
 

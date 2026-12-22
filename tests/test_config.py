@@ -185,9 +185,9 @@ def test_cli_config_apply(
     assert "create        brain br_sales_demo" in out
     assert "dry run: nothing written" in out
     assert main([*args, "--apply"]) == 0
-    assert "4 to create" in capsys.readouterr().out
+    assert "5 to create" in capsys.readouterr().out
     assert main([*args, "--apply"]) == 0
-    assert "0 to create, 0 to update, 4 unchanged" in capsys.readouterr().out
+    assert "0 to create, 0 to update, 5 unchanged" in capsys.readouterr().out
 
 
 def test_cli_config_apply_without_database(

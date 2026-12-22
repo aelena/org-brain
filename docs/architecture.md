@@ -64,6 +64,7 @@ flowchart LR
     GH[GitHub / Azure DevOps]
     CRM[CRM]
     UP[Manual upload]
+    FD[Folder]
   end
 
   subgraph Parsers[Published parser packages]
@@ -513,6 +514,18 @@ so a text shared by two documents does not leave the brain with the first one.
   name replaces it, `remove` takes it out. Identical bytes, once ingested,
   change nothing; before that, uploading them again retries a failed
   ingestion.
+- **Folder** (`company_brain.connectors.folder`, decision D-23): a source of
+  `type: folder` reads every file under `target.path` (`~` and environment
+  variables expand; `recursive`, default true; `exclude`, globs on the path
+  inside the folder). `brain sync` scans it: a file is read only when its
+  modification time or size changed (kept as the item's `etag`) and queued
+  only when its bytes did. The path inside the folder is the document's
+  identity, so a moved file is a new document. Files gone, or no longer
+  accepted by the filters, are removed, but only after a complete scan: a
+  missing folder or an unreadable directory removes nothing. Hidden files and
+  Office lock files are skipped; symbolic links to directories are not
+  followed. Any folder works, including one that OneDrive or SharePoint keeps
+  synchronised: the core does not depend on a particular document store.
 - **Blobs** (`company_brain.blobs`): the original is stored content-addressed
   (`<brain>/<source>/<sha256><ext>`) in a local folder, behind a `BlobStore`
   protocol that an object store will implement.
@@ -642,7 +655,7 @@ read with the person's own account.
 | Phase | Delivers | Exit criterion | State |
 |---|---|---|---|
 | 0 | Repo, CI; domain pack format and validation; parser SDK and a first parser package; discovery and allowlist; `core` pack | an invalid pack, or one that requires a missing or out-of-range parser, breaks CI; the parser CI rejects a section-key change without a major | **done**, except a package index (postponed, D-20) |
-| 1 | Ingestion of 2 sources (upload + SharePoint) into episodes and chunks; general evaluation set of the first vertical | idempotent ingestion tested; evaluation runnable | **in progress**: upload connector, queue, worker, episodes, chunks and the sales evaluation set with its lexical baseline built; SharePoint next |
+| 1 | Ingestion of 2 sources (upload + folder) into episodes and chunks; general evaluation set of the first vertical | idempotent ingestion tested; evaluation runnable | **in progress**: upload and folder connectors, queue, worker, episodes, chunks and the sales evaluation set with its lexical baseline built; SharePoint becomes an optional source type, built when a deployment needs it |
 | 2 | Hybrid retrieval, chunk context, agent with citations | baseline measured | |
 | 3 | Graph probe: ~50 documents extracted, ≥100 probe questions, compared with phase 2 | the graph beats the baseline by a margin fixed before measuring | |
 | 4 | SKOS taxonomy in retrieval and normalisation | measured improvement | |

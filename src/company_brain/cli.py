@@ -11,6 +11,7 @@ brain config apply [ROOT] [--packs DIR] [--apply]
 brain upload add BRAIN SOURCE FILE...      store files and queue their ingestion
 brain upload remove BRAIN SOURCE NAME...   take documents out of a brain
 brain worker [--max-jobs N] [--forever]    run queued jobs (stops when the queue is empty)
+brain sync [BRAIN [SOURCE]]                read folder sources and queue what changed
 brain status [BRAIN] [--json] [--errors N] items, episodes, chunks and jobs per brain
 brain eval check [PACK...]                 evaluation sets agree with their corpus
 brain eval run PACK [--ingest-with PACK] [-k N] [--json FILE]
@@ -237,6 +238,57 @@ def _worker(args: argparse.Namespace) -> int:
                 print(f"{outcome.status:<6} job {outcome.job_id}: {detail}")
                 if args.max_jobs is not None:
                     args.max_jobs -= 1
+        finally:
+            await engine.dispose()
+        return 1 if failed else 0
+
+    return asyncio.run(run(), loop_factory=loop_factory())
+
+
+def _sync(args: argparse.Namespace) -> int:
+    from company_brain.connectors.folder import folder_sources, sync_folder
+    from company_brain.db import create_engine, loop_factory
+
+    try:
+        engine = create_engine()
+    except ConfigError as exc:
+        print(exc, file=sys.stderr)
+        return 1
+    blobs = _blobs()
+
+    async def run() -> int:
+        failed = 0
+        try:
+            async with engine.connect() as conn:
+                targets = await folder_sources(conn, args.brain, args.source)
+            if not targets:
+                what = " ".join(x for x in (args.brain, args.source) if x) or "any brain"
+                print(f"no enabled folder sources in {what}", file=sys.stderr)
+                return 1
+            for brain_id, source_id in targets:
+                try:
+                    report = await sync_folder(engine, blobs, brain_id=brain_id, source_id=source_id)
+                except RejectedError as exc:
+                    print(f"FAIL {brain_id}/{source_id}: {exc}", file=sys.stderr)
+                    failed += 1
+                    continue
+                print(
+                    f"{brain_id}/{source_id}: {len(report.queued)} queued, "
+                    f"{report.unchanged} unchanged, {len(report.removed)} removed, "
+                    f"{len(report.skipped)} skipped, {len(report.errors)} errors"
+                )
+                for name in report.queued:
+                    print(f"  queued   {name}")
+                for name in report.removed:
+                    print(f"  removed  {name}")
+                if args.verbose:
+                    for name, why in report.skipped:
+                        print(f"  skipped  {name}: {why}")
+                for name, why in report.errors:
+                    print(f"  error    {name}: {why}", file=sys.stderr)
+                if report.removals_skipped:
+                    print("  nothing removed: the scan was incomplete", file=sys.stderr)
+                failed += bool(report.errors)
         finally:
             await engine.dispose()
         return 1 if failed else 0
@@ -521,6 +573,12 @@ def build_parser() -> argparse.ArgumentParser:
     wk.add_argument("--packs", type=Path, default=DEFAULT_ROOT, help="domain packs directory")
     wk.add_argument("--allowed", type=Path, default=DEFAULT_ALLOWED)
     wk.set_defaults(func=_worker)
+
+    sy = groups.add_parser("sync", help="read folder sources and queue what changed (BRAIN_DATABASE_URL)")
+    sy.add_argument("brain", nargs="?", help="only this brain")
+    sy.add_argument("source", nargs="?", help="only this source")
+    sy.add_argument("-v", "--verbose", action="store_true", help="also list the files the filters skip")
+    sy.set_defaults(func=_sync)
 
     st = groups.add_parser("status", help="items, episodes, chunks and jobs per brain (BRAIN_DATABASE_URL)")
     st.add_argument("brain", nargs="?", help="only this brain")

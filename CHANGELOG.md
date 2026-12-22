@@ -18,6 +18,10 @@ under `packages/` keeps its own changelog. The format follows
   or thin output.
 - `brain` CLI: `packs check`, `packs compile`, `parsers list`, `parsers schema`.
 - Architecture document (`docs/architecture.md`).
+- Folder sources (`type: folder`, `company_brain.connectors.folder`) and
+  `brain sync [BRAIN [SOURCE]]`: scan a folder, queue new and changed files,
+  remove those gone after a complete scan. Upload and folder share
+  `company_brain.connectors.items`.
 - `brain status [BRAIN] [--json]`: items (and those waiting for ingestion),
   episodes by state, chunks and jobs per brain, with the oldest queued job and
   the latest failures (`company_brain.status`).

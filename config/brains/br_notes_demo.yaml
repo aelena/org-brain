@@ -12,3 +12,10 @@ sources:
     filters:
       extensions: [".docx", ".html", ".md", ".pptx"]
       max_file_size_mb: 25
+  - id: src_notes_demo_folder
+    name: Examples folder
+    type: folder
+    target:
+      path: examples        # relative to where brain sync runs; ~ and ${VARS} expand
+    filters:
+      extensions: [".md"]

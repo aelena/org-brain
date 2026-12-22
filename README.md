@@ -71,7 +71,8 @@ means touching the core.
 | Upload connector, local blob store, job queue in Postgres, worker: `brain upload`, `brain worker` | built |
 | `brain status`: items, episodes, chunks and jobs per brain | built |
 | Sales evaluation set (44 questions, synthetic corpus) and `brain eval check` / `brain eval run` with a lexical baseline | built |
-| SharePoint connector | next |
+| Folder connector: `brain sync` reads local, mounted or synchronised folders | built |
+| SharePoint connector (optional source type) | later |
 | Retrieval, agent, more connectors, temporal graph | designed |
 
 ## Concepts
@@ -163,9 +164,10 @@ database at head
 $ uv run brain config apply --apply
 create        brain br_notes_demo
 create          source src_notes_demo_upload
+create          source src_notes_demo_folder
 create        brain br_sales_demo
 create          source src_sales_demo_upload
-4 to create, 0 to update, 0 unchanged
+5 to create, 0 to update, 0 unchanged
 ```
 
 Give a document to the notes brain and run the worker. The original goes to a
@@ -195,7 +197,7 @@ done   job 2: item_id it_98b8..., action ingested, parser markdown 1.0.0, create
 ```console
 $ uv run brain status br_notes_demo
 br_notes_demo  Notes demo  notes@0.1.1  [active]
-  sources   1
+  sources   2
   items     1 active
   episodes  4 active, 1 superseded
   chunks    4
@@ -203,6 +205,25 @@ br_notes_demo  Notes demo  notes@0.1.1  [active]
 
 jobs: 2 done
 ```
+
+The notes brain also reads the `examples/` folder (a source of
+`type: folder`). `brain sync` scans every folder source and queues what is
+new or changed; files that disappear are removed after a complete scan. Run
+it from a cron job or a scheduler as often as you like: unchanged files are
+not even read. The folder holds the original proposal, so three of its four
+sections are already in the brain from the upload and only the price gets
+new chunks:
+
+```console
+$ uv run brain sync
+br_notes_demo/src_notes_demo_folder: 1 queued, 0 unchanged, 0 removed, 0 skipped, 0 errors
+  queued   proposal.md
+$ uv run brain worker
+done   job 3: item_id it_d856..., action ingested, parser markdown 1.0.0, created 4, duplicates 3, chunked 1
+```
+
+Any folder works: local, a network share, or one that OneDrive or SharePoint
+keeps synchronised.
 
 Uploading identical bytes again says `unchanged` and queues nothing;
 `brain upload remove br_notes_demo src_notes_demo_upload proposal.md` takes the
@@ -378,7 +399,7 @@ its changelog explains. Regenerate a pack's LinkML outputs with
 | Phase | Delivers |
 |---|---|
 | 0 | Repo, CI, domain pack format and validation, parser SDK and first parsers, registry and allowlist (**in progress**) |
-| 1 | Ingestion of manual uploads and SharePoint into episodes and chunks; general evaluation set |
+| 1 | Ingestion of manual uploads and folders into episodes and chunks; general evaluation set |
 | 2 | Hybrid retrieval (lexical + vector + RRF + rerank), chunk context, agent with citations: the measured baseline |
 | 3 | Graph probe against that baseline, with at least 100 relational and temporal questions |
 | 4–8 | Taxonomy in retrieval, full temporal graph, entity resolution, per-document permissions, a second vertical |

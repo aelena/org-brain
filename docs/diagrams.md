@@ -141,7 +141,7 @@ flowchart LR
     subgraph pipeline["Per item"]
       direction TB
       jobs["Job runner<br/>[Component: ingest.jobs]<br/><i>idempotent, retried, traced</i>"]:::component
-      connectors["Connectors<br/>[Component: connectors]<br/><i>upload first; SharePoint,<br/>Outlook, Teams, Git later</i>"]:::component
+      connectors["Connectors<br/>[Component: connectors]<br/><i>upload and folder built; SharePoint,<br/>Outlook, Teams, Git later</i>"]:::component
       selector["ParserSelector<br/>[Component: packs.compile]<br/><i>rule per item, parse_with_fallback</i>"]:::component
       parsers["Parser packages<br/>[Component: brain-parser-*]<br/><i>markdown, docling</i>"]:::component
       episodes["Episode builder<br/>[Component: ingest.episodes]<br/><i>create, keep, supersede,<br/>remove, duplicate</i>"]:::component
@@ -305,7 +305,7 @@ erDiagram
   SOURCES {
     text id PK
     text brain_id FK
-    text type "upload, sharepoint, outlook..."
+    text type "upload, folder, sharepoint..."
     jsonb target
     jsonb filters
     text state "enabled, disabled"
@@ -625,6 +625,7 @@ flowchart LR
 
   subgraph src["Sources"]
     up[Upload]
+    fd[Folder]
     sp[SharePoint / OneDrive]
     mail[Outlook · Teams]
     code[GitHub · Azure DevOps]
